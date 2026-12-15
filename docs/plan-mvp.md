@@ -1,0 +1,22 @@
+# Plan del MVP
+
+Objetivo: una versión funcional para probar en clase a final de la semana del 15 de diciembre de 2026, con margen hasta el martes 22.
+
+| Paso | Cuándo | Entrega |
+|---|---|---|
+| 1. Bases y arranque | mar 15 | Repositorio, documentación, formato `.esq.json`, esqueleto PWA en GitHub Pages |
+| 2. Editor y simulación del mando | mié 16 – jue 17 | Símbolos IEC propios, colocar y cablear en rejilla, simulación con pulsadores, contactores y relés |
+| 3. Diagnóstico y entrega de prueba | vie 18 | Avisos explicados, guardar/abrir, offline, 3 ejemplos (marcha-paro, inversión de giro, estrella-triángulo) |
+| 4. Pruebas y ajustes | lun 21 – mar 22 | Correcciones tras las pruebas de Jaime, documentación final |
+
+## Alcance
+
+Dentro:
+- Fusible, magnetotérmico, pulsadores NA/NC, interruptor, contactor, relé térmico, temporizador a la conexión, piloto, motor trifásico.
+- Simulación lógica del mando (qué conduce y qué se excita) y animación de la potencia según el mando.
+- Diagnóstico de errores frecuentes del aula.
+
+Fuera del MVP (más adelante):
+- Cálculo eléctrico real (intensidades, caídas de tensión).
+- Neumática, electrónica, PLC.
+- Librería documentada de condiciones de funcionamiento a partir de bibliografía.

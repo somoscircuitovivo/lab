@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://somoscircuitovivo.github.io/lab/schema/esq.schema.json",
+  "title": "Esquema de Circuito Vivo Lab (.esq.json)",
+  "type": "object",
+  "required": ["formato", "version", "meta", "hojas", "componentes", "elementos", "conexiones"],
+  "additionalProperties": false,
+  "properties": {
+    "formato": { "const": "circuitovivo-esq" },
+    "version": { "const": 1 },
+    "meta": {
+      "type": "object",
+      "required": ["titulo"],
+      "additionalProperties": false,
+      "properties": {
+        "titulo": { "type": "string", "minLength": 1 },
+        "descripcion": { "type": "string" },
+        "autor": { "type": "string" },
+        "licencia": { "type": "string" },
+        "creado": { "type": "string", "format": "date-time" },
+        "modificado": { "type": "string", "format": "date-time" }
+      }
+    },
+    "hojas": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "nombre", "tipo"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "nombre": { "type": "string" },
+          "tipo": { "enum": ["mando", "potencia"] }
+        }
+      }
+    },
+    "componentes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "tipo"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "tipo": { "$ref": "#/$defs/tipoComponente" },
+          "etiqueta": { "type": "string", "description": "Referencia visible, p. ej. KM1, S1, F2" },
+          "descripcion": { "type": "string" },
+          "parametros": { "type": "object" }
+        }
+      }
+    },
+    "elementos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "componente", "parte", "hoja", "x", "y"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "componente": { "$ref": "#/$defs/id" },
+          "parte": { "$ref": "#/$defs/parte" },
+          "hoja": { "$ref": "#/$defs/id" },
+          "x": { "type": "integer" },
+          "y": { "type": "integer" },
+          "rotacion": { "enum": [0, 90, 180, 270], "default": 0 },
+          "numeracion": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Nombres de los bornes en orden, si no se usan los de la parte (p. ej. [\"13\",\"14\"] o [\"23\",\"24\"])"
+          }
+        }
+      }
+    },
+    "conexiones": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "hoja", "desde", "hasta"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "hoja": { "$ref": "#/$defs/id" },
+          "desde": { "$ref": "#/$defs/extremo" },
+          "hasta": { "$ref": "#/$defs/extremo" },
+          "puntos": {
+            "type": "array",
+            "description": "Puntos intermedios del trazado, en celdas de rejilla",
+            "items": { "type": "array", "items": { "type": "integer" }, "minItems": 2, "maxItems": 2 }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+$" },
+    "extremo": {
+      "type": "object",
+      "required": ["elemento", "borne"],
+      "additionalProperties": false,
+      "properties": {
+        "elemento": { "$ref": "#/$defs/id" },
+        "borne": { "type": "string" }
+      }
+    },
+    "tipoComponente": {
+      "enum": [
+        "alimentacion_monofasica",
+        "red_trifasica",
+        "fusible",
+        "magnetotermico",
+        "pulsador_na",
+        "pulsador_nc",
+        "interruptor",
+        "contactor",
+        "rele_termico",
+        "temporizador_conexion",
+        "piloto",
+        "motor_trifasico"
+      ]
+    },
+    "parte": {
+      "enum": [
+        "fase",
+        "neutro",
+        "red",
+        "fusible",
+        "polos",
+        "contacto_na",
+        "contacto_nc",
+        "bobina",
+        "contacto_principal",
+        "piloto",
+        "motor"
+      ]
+    }
+  }
+}

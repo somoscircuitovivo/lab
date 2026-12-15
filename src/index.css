@@ -1,0 +1,9 @@
+:root { font-family: system-ui, sans-serif; color: #1d3557; background: #f8f9fb; }
+body { margin: 0; }
+header { background: #1d3557; color: #f1faee; padding: 0.75rem 1.25rem; display: flex; align-items: center; gap: 1rem; }
+header h1 { font-size: 1.2rem; margin: 0; }
+main { padding: 1.25rem; max-width: 60rem; margin: 0 auto; }
+.aviso { background: #fff3cd; border-left: 4px solid #e9c46a; padding: 0.75rem 1rem; }
+.error { background: #fde2e4; border-left: 4px solid #e63946; padding: 0.75rem 1rem; white-space: pre-line; }
+table { border-collapse: collapse; width: 100%; background: #fff; }
+td, th { border: 1px solid #dde; padding: 0.35rem 0.6rem; text-align: left; }
