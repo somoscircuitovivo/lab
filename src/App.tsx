@@ -24,10 +24,10 @@ import {
 import { IconoPieza } from './simbolos/IconoPieza'
 import { COLOR_CONDUCTOR, NOMBRE_CONDUCTOR, type Conductor } from './simulacion/conductores'
 import { Lienzo, type Modo, type Seleccion } from './editor/Lienzo'
-import { puentesNeutroTierra, textoPuenteNeutroTierra } from './simulacion/avisos'
 import { esAlimentacion, esMagnetotermico, leerEsquema, type Esquema, type Parte } from './modelo/esquema'
 import { ENTRADAS_INICIALES, MEMORIA_INICIAL, simular, type Entradas } from './simulacion/motor'
 import { aparatosDelCorto, explicarCortocircuito, explicarSimulacion, revisarEsquema } from './simulacion/diagnostico'
+import { puentesNeutroTierra, textoPuenteNeutroTierra } from './simulacion/avisos'
 
 const EJEMPLOS: Record<string, string> = { 'Marcha-paro': marchaParo, 'Inversión de giro': inversionGiro, 'Estrella-triángulo': estrellaTriangulo }
 const CLAVE_GUARDADO = 'circuitovivo-lab:esquema'
