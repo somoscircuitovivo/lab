@@ -300,12 +300,6 @@ export default function App() {
         </p>
       )}
 
-      {aviso && (
-        <p className="aviso-breve" role="status" onClick={() => setAviso(null)}>
-          {aviso}
-        </p>
-      )}
-
       <div className="cuerpo">
         {plegado ? (
           <aside className="plegado">
@@ -600,6 +594,11 @@ export default function App() {
           </div>
         </main>
       </div>
+      {aviso && (
+        <p className="aviso-breve" role="status" onClick={() => setAviso(null)}>
+          {aviso}
+        </p>
+      )}
       <footer>
         Software libre GPL-3.0 · Símbolos CC-BY-SA 4.0 · <a href="https://github.com/somoscircuitovivo/lab">Código fuente</a> · Logotipo y marca © Circuito Vivo
       </footer>
