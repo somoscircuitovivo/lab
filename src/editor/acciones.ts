@@ -259,3 +259,17 @@ export const NOMBRE_TIPO: Record<TipoComponente, string> = {
   motor_trifasico: 'motor trifásico',
   motor_trifasico_6: 'motor de 6 bornes',
 }
+
+/**
+ * Nombre de fichero a partir del título, sin tildes ni símbolos: con letras fuera de ASCII,
+ * Chromium descarta el nombre y guarda el fichero como "download". El título dentro del fichero no cambia.
+ */
+export function nombreFichero(titulo: string): string {
+  const limpio = titulo
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Za-z0-9 _-]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return limpio || 'esquema'
+}
