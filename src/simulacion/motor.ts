@@ -7,6 +7,7 @@
 // así que se repite hasta que nada cambia (punto fijo), partiendo del estado anterior (memoria).
 
 import { bornesDeElemento, esAlimentacion, esMagnetotermico, type Elemento, type Esquema } from '../modelo/esquema'
+import { caminosCortocircuito, type CaminoCorto } from './cortocircuito'
 
 /** Lo que el usuario ha tocado. */
 export interface Entradas {
@@ -57,7 +58,7 @@ export interface Resultado {
   /** Conexiones con tensión (unidas a una fase). */
   conexionesConTension: Set<string>
   /** Hojas donde hay un cortocircuito, con descripción. */
-  cortocircuitos: { hoja: string; descripcion: string }[]
+  cortocircuitos: { hoja: string; descripcion: string; conexiones: string[]; elementos: string[] }[]
   /** El circuito no se estabiliza (relé que vibra). */
   oscila: boolean
 }
@@ -266,6 +267,7 @@ export function simular(esq: Esquema, ent: Entradas, memoria: Memoria, t: number
 
   // Cortocircuitos: una red que contiene dos fuentes distintas
   const cortocircuitos: Resultado['cortocircuitos'] = []
+  const caminos = analisis.fuentes.size ? caminosCortocircuito(esq, ent, accionados, analisis) : new Map<string, CaminoCorto>()
   for (const [raiz, s] of analisis.fuentes) {
     const sinPE = [...s].filter((x) => x !== 'PE').sort()
     const derivacion = s.has('PE') && tieneFase(s)
@@ -275,6 +277,8 @@ export function simular(esq: Esquema, ent: Entradas, memoria: Memoria, t: number
     cortocircuitos.push({
       hoja,
       descripcion: sinPE.length >= 2 ? `Cortocircuito entre ${sinPE.join(' y ')}` : `Derivación a tierra entre ${sinPE.join(' y ')} y PE`,
+      conexiones: caminos.get(raiz)?.conexiones ?? [],
+      elementos: caminos.get(raiz)?.elementos ?? [],
     })
   }
 

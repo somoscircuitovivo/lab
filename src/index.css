@@ -12,6 +12,7 @@
   --lienzo-tension: var(--cv-lima-oscuro);
   --lienzo-excitado: #e6f5cc;
   --lienzo-acento: var(--cv-cian-700);
+  --lienzo-corto: #d62828;
   --lienzo-accionable: rgba(255, 176, 32, 0.14);
   --lienzo-accionable-hover: rgba(255, 176, 32, 0.32);
 }
@@ -109,6 +110,14 @@ footer { font-size: var(--cv-fs-xs); padding: var(--cv-esp-2) var(--cv-esp-4); c
 .cable.haz { stroke-width: 3; }
 .cable.haz:not([stroke]) { stroke: var(--lienzo-cable); }
 .marcas-haz { stroke: var(--lienzo-cable); stroke-width: 1.8; fill: none; pointer-events: none; }
+/* Cortocircuito: cables y aparatos del camino en rojo. */
+.cable-corto-halo { stroke: var(--lienzo-corto); stroke-opacity: 0.3; stroke-width: 10; fill: none; stroke-linecap: round; pointer-events: none; }
+.cable.corto { stroke: var(--lienzo-corto); stroke-dasharray: none; stroke-width: 3; }
+.elemento.corto .trazo { stroke: var(--lienzo-corto); }
+.elemento.corto .trazo text { fill: var(--lienzo-corto); }
+.elemento.corto .caja { fill: rgba(214, 40, 40, 0.1); stroke: var(--lienzo-corto); stroke-dasharray: 4 3; }
+.aviso-corto { margin: 0 0 var(--cv-esp-3); }
+.aviso-corto button { margin-left: var(--cv-esp-2); }
 .hojas .vista { margin-left: auto; display: flex; gap: var(--cv-esp-2); align-items: center; }
 .hojas .nota-vista { font-size: var(--cv-fs-xs); color: var(--cv-texto-tenue); }
 .cable-zona { stroke: transparent; stroke-width: 10; fill: none; cursor: pointer; }

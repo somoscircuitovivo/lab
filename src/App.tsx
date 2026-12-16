@@ -24,7 +24,7 @@ import { COLOR_CONDUCTOR, NOMBRE_CONDUCTOR, type Conductor } from './simulacion/
 import { Lienzo, type Modo, type Seleccion } from './editor/Lienzo'
 import { esAlimentacion, esMagnetotermico, leerEsquema, type Esquema, type Parte } from './modelo/esquema'
 import { ENTRADAS_INICIALES, MEMORIA_INICIAL, simular, type Entradas } from './simulacion/motor'
-import { explicarCortocircuito, explicarSimulacion, revisarEsquema } from './simulacion/diagnostico'
+import { aparatosDelCorto, explicarCortocircuito, explicarSimulacion, revisarEsquema } from './simulacion/diagnostico'
 
 const EJEMPLOS: Record<string, string> = { 'Marcha-paro': marchaParo, 'Inversión de giro': inversionGiro, 'Estrella-triángulo': estrellaTriangulo }
 const CLAVE_GUARDADO = 'circuitovivo-lab:esquema'
@@ -361,11 +361,6 @@ export default function App() {
               <h3>Simulación</h3>
               <p className="ayuda">Mantén pulsados los pulsadores con el ratón o el dedo. Clic en interruptores, magnetotérmicos y relés térmicos para cambiarlos.</p>
               <button onClick={() => cambiarModo('simular')}>↺ Reiniciar</button>
-              {resultado.cortocircuitos.map((c, i) => (
-                <p key={i} className="error">
-                  ⚠ {conRefs(explicarCortocircuito(c.descripcion, esquema.hojas.find((h) => h.id === c.hoja)?.nombre ?? c.hoja))}
-                </p>
-              ))}
               {resultado.oscila && <p className="error">El circuito no se estabiliza: un contactor se activa y se desactiva sin parar.</p>}
               <h3>Estado</h3>
               <ul className="estado">
@@ -406,6 +401,16 @@ export default function App() {
         </aside>
 
         <main className="zona-lienzo">
+          {resultado.cortocircuitos.map((c, i) => {
+            const aparatos = aparatosDelCorto(esquema, c.elementos)
+            return (
+              <p key={i} className="error aviso-corto" role="alert">
+                ⚠ {conRefs(explicarCortocircuito(c.descripcion, esquema.hojas.find((h) => h.id === c.hoja)?.nombre ?? c.hoja))}{' '}
+                {aparatos ? <>El camino del cortocircuito está en rojo: pasa por {conRefs(aparatos)}. Busca ahí el cable mal puesto.</> : 'El cable del cortocircuito está marcado en rojo.'}
+                {c.hoja !== hoja && <button onClick={() => setHoja(c.hoja)}>Ver {esquema.hojas.find((h) => h.id === c.hoja)?.nombre ?? c.hoja}</button>}
+              </p>
+            )
+          })}
           <Lienzo
             esquema={esquema}
             hoja={hoja}
