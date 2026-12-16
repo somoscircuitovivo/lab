@@ -24,6 +24,7 @@ import {
 import { IconoPieza } from './simbolos/IconoPieza'
 import { COLOR_CONDUCTOR, NOMBRE_CONDUCTOR, type Conductor } from './simulacion/conductores'
 import { Lienzo, type Modo, type Seleccion } from './editor/Lienzo'
+import { puentesNeutroTierra, textoPuenteNeutroTierra } from './simulacion/avisos'
 import { esAlimentacion, esMagnetotermico, leerEsquema, type Esquema, type Parte } from './modelo/esquema'
 import { ENTRADAS_INICIALES, MEMORIA_INICIAL, simular, type Entradas } from './simulacion/motor'
 import { aparatosDelCorto, explicarCortocircuito, explicarSimulacion, revisarEsquema } from './simulacion/diagnostico'
@@ -507,6 +508,11 @@ export default function App() {
         )}
 
         <main className="zona-lienzo">
+          {puentesNeutroTierra(esquema, entradas, resultado.accionados).map((h) => (
+            <p key={`npe-${h}`} className="aviso-info" role="status">
+              ℹ {textoPuenteNeutroTierra(esquema.hojas.find((x) => x.id === h)?.nombre ?? h)}
+            </p>
+          ))}
           {resultado.cortocircuitos.map((c, i) => {
             const aparatos = aparatosDelCorto(esquema, c.elementos)
             return (
