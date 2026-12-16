@@ -95,8 +95,15 @@ footer { font-size: var(--cv-fs-xs); padding: var(--cv-esp-2) var(--cv-esp-4); c
 .accionable:hover .caja { fill: var(--lienzo-accionable-hover); }
 .borne-punto { fill: #fff; stroke: var(--acento); stroke-width: 1.5; cursor: crosshair; }
 .borne-punto:hover, .borne-punto.activo { fill: var(--acento); }
-.cable { stroke: var(--lienzo-cable); stroke-width: 2; fill: none; }
-.cable.tension { stroke: var(--tension); stroke-width: 2.5; }
+.cable { stroke-width: 2.5; fill: none; stroke-linecap: round; }
+/* Un cable que puede ser más de un conductor según el estado (salida de una inversión, por ejemplo). */
+.cable.sin-identificar { stroke: var(--lienzo-cable); stroke-dasharray: 6 4; }
+/* Con tensión: halo lima debajo, sin tapar el color del conductor. */
+.cable-halo { stroke: var(--cv-lima); stroke-opacity: 0.75; stroke-width: 8; fill: none; stroke-linecap: round; pointer-events: none; }
+.cable-pe-franja { stroke: #f2d300; stroke-width: 2.5; stroke-dasharray: 8 8; fill: none; pointer-events: none; }
+.leyenda { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; font-size: var(--cv-fs-xs); color: var(--cv-texto-suave); }
+.leyenda li { display: flex; align-items: center; gap: 8px; }
+.leyenda svg { flex: none; background: var(--lienzo-fondo); border-radius: 3px; }
 .cable.seleccionado { stroke: var(--acento); stroke-width: 3; }
 .cable.provisional { stroke: var(--acento); stroke-dasharray: 5 4; pointer-events: none; }
 .cable-zona { stroke: transparent; stroke-width: 10; fill: none; cursor: pointer; }

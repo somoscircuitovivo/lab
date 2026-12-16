@@ -1,10 +1,11 @@
 // Lienzo SVG de una hoja: dibuja, coloca, mueve, cablea y deja pulsar en simulación.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { bornesDeElemento, type Esquema } from '../modelo/esquema'
 import { CELDA, cajaRelativa, posicionBorne, posicionesBornes } from '../simbolos/geometria'
 import { Simbolo } from '../simbolos/Simbolo'
+import { COLOR_CONDUCTOR, identificarConductores } from '../simulacion/conductores'
 import { paresConductores, type Entradas, type Resultado } from '../simulacion/motor'
 
 export type Modo = 'editar' | 'simular'
@@ -45,6 +46,7 @@ function trazado(a: [number, number], b: [number, number], puntos?: [number, num
 }
 
 export function Lienzo(p: Props) {
+  const conductores = useMemo(() => identificarConductores(p.esquema, p.entradas, p.resultado.accionados), [p.esquema, p.entradas, p.resultado.accionados])
   const svg = useRef<SVGSVGElement>(null)
   const [arrastre, setArrastre] = useState<{ id: string; dx: number; dy: number; x: number; y: number } | null>(null)
   const [cableDesde, setCableDesde] = useState<{ elemento: string; borne: string } | null>(null)
@@ -117,9 +119,16 @@ export function Lienzo(p: Props) {
         const d = trazado(a, b, arrastre ? undefined : cx.puntos)
         const tension = p.modo === 'simular' && p.resultado.conexionesConTension.has(cx.id)
         const sel = p.seleccion?.tipo === 'conexion' && p.seleccion.id === cx.id
+        const conductor = conductores.get(cx.id) ?? null
         return (
           <g key={cx.id}>
-            <path d={d} className={`cable${tension ? ' tension' : ''}${sel ? ' seleccionado' : ''}`} />
+            {tension && <path d={d} className="cable-halo" />}
+            <path
+              d={d}
+              stroke={conductor ? COLOR_CONDUCTOR[conductor] : undefined}
+              className={`cable${conductor ? '' : ' sin-identificar'}${tension ? ' tension' : ''}${sel ? ' seleccionado' : ''}`}
+            />
+            {conductor === 'PE' && <path d={d} className="cable-pe-franja" />}
             {p.modo === 'editar' && (
               <path
                 d={d}

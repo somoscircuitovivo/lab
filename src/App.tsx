@@ -20,6 +20,7 @@ import {
   type Plantilla,
 } from './editor/acciones'
 import { IconoPieza } from './simbolos/IconoPieza'
+import { COLOR_CONDUCTOR, NOMBRE_CONDUCTOR, type Conductor } from './simulacion/conductores'
 import { Lienzo, type Modo, type Seleccion } from './editor/Lienzo'
 import { leerEsquema, type Esquema, type Parte } from './modelo/esquema'
 import { ENTRADAS_INICIALES, MEMORIA_INICIAL, simular, type Entradas } from './simulacion/motor'
@@ -50,6 +51,43 @@ function alternar(s: ReadonlySet<string>, id: string, valor?: boolean): Set<stri
 /** Muestra las referencias (-KM1, -S1 (3-4)) en fuente técnica y sin cortarlas al final de línea. */
 function conRefs(texto: string) {
   return texto.split(/(-[A-Z][A-Za-z0-9]*(?: \([0-9A-Z]+-[0-9A-Z]+\))?)/).map((t, i) => (i % 2 ? <span key={i} className="ref">{t}</span> : t))
+}
+
+function Leyenda() {
+  const tramo = (color: string, extra?: React.ReactNode, discontinuo = false) => (
+    <svg width={28} height={12} viewBox="0 0 28 12" aria-hidden="true">
+      <line x1={3} y1={6} x2={25} y2={6} stroke={color} strokeWidth={3} strokeDasharray={discontinuo ? '5 3' : undefined} />
+      {extra}
+    </svg>
+  )
+  const filas: [Conductor, React.ReactNode][] = [
+    ['L1', tramo(COLOR_CONDUCTOR.L1)],
+    ['L2', tramo(COLOR_CONDUCTOR.L2)],
+    ['L3', tramo(COLOR_CONDUCTOR.L3)],
+    ['N', tramo(COLOR_CONDUCTOR.N)],
+    ['PE', tramo(COLOR_CONDUCTOR.PE, <line x1={3} y1={6} x2={25} y2={6} stroke="#f2d300" strokeWidth={3} strokeDasharray="4 4" />)],
+  ]
+  return (
+    <ul className="leyenda">
+      {filas.map(([c, dibujo]) => (
+        <li key={c}>
+          {dibujo}
+          {NOMBRE_CONDUCTOR[c]}
+        </li>
+      ))}
+      <li>
+        {tramo('#3d444d', undefined, true)}
+        Cambia según el estado
+      </li>
+      <li>
+        <svg width={28} height={12} viewBox="0 0 28 12" aria-hidden="true">
+          <line x1={3} y1={6} x2={25} y2={6} stroke="#B6FF3B" strokeWidth={9} strokeLinecap="round" />
+          <line x1={3} y1={6} x2={25} y2={6} stroke={COLOR_CONDUCTOR.L1} strokeWidth={3} />
+        </svg>
+        Con tensión (simulación)
+      </li>
+    </ul>
+  )
 }
 
 export default function App() {
@@ -349,6 +387,8 @@ export default function App() {
               )}
             </>
           )}
+          <h3>Colores de los cables</h3>
+          <Leyenda />
         </aside>
 
         <main className="zona-lienzo">
