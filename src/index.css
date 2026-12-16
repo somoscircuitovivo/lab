@@ -83,6 +83,10 @@ aside.plegado .plegar { position: static; }
 .zoom { margin-left: auto; display: flex; gap: 4px; align-items: center; }
 .zoom button { min-width: 2.2rem; padding: 4px 8px; }
 .zoom .zoom-valor { font-family: var(--cv-font-mono); font-size: var(--cv-fs-xs); min-width: 4rem; }
+.error-fichero p { margin: 0; display: flex; gap: var(--cv-esp-3); align-items: baseline; }
+.error-fichero .cerrar { margin-left: auto; padding: 0 8px; }
+.error-fichero details { margin-top: var(--cv-esp-2); color: var(--cv-texto-tenue); }
+.error-fichero ul { margin: var(--cv-esp-1, 4px) 0 0; padding-left: 1.2rem; }
 .panel-lienzo { flex: 1; min-height: 0; overflow: auto; padding: 0 var(--cv-esp-3) var(--cv-esp-3); }
 .panel-lienzo > svg { background: var(--lienzo-fondo); border-radius: var(--cv-radio-lg); box-shadow: var(--cv-sombra-2); }
 .error {

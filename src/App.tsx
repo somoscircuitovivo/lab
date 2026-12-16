@@ -27,7 +27,7 @@ import { COLOR_CONDUCTOR, NOMBRE_CONDUCTOR, type Conductor } from './simulacion/
 import { useHistorial } from './editor/historial'
 import { Lienzo, type Modo, type Seleccion } from './editor/Lienzo'
 import { zoomEncajado } from './editor/tamano'
-import { esAlimentacion, esMagnetotermico, leerEsquema, type Esquema, type Parte } from './modelo/esquema'
+import { ErrorFichero, esAlimentacion, esMagnetotermico, leerEsquema, type Esquema, type Parte } from './modelo/esquema'
 import { ENTRADAS_INICIALES, MEMORIA_INICIAL, rearmar, simular, type Entradas } from './simulacion/motor'
 import { aparatosDelCorto, explicarCortocircuito, textoDisparo, explicarSimulacion, revisarEsquema } from './simulacion/diagnostico'
 
@@ -141,7 +141,7 @@ export default function App() {
   const [entradas, setEntradas] = useState<Entradas>(ENTRADAS_INICIALES)
   const [seleccion, setSeleccion] = useState<Seleccion | null>(null)
   const [pendiente, setPendiente] = useState<Pendiente | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ resumen: string; detalles: string[] } | null>(null)
   // Aviso breve que se borra solo (por ejemplo, un cable que no se puede tender).
   const [aviso, setAviso] = useState<string | null>(null)
   useEffect(() => {
@@ -238,7 +238,7 @@ export default function App() {
       setError(null)
       setSeleccion(null)
     } catch (e) {
-      setError((e as Error).message)
+      setError(e instanceof ErrorFichero ? { resumen: e.resumen, detalles: e.detalles } : { resumen: (e as Error).message, detalles: [] })
     }
   }
 
@@ -348,9 +348,24 @@ export default function App() {
       </nav>
 
       {error && (
-        <p className="error" onClick={() => setError(null)}>
-          {error}
-        </p>
+        <div className="error error-fichero" role="alert">
+          <p>
+            {error.resumen}{' '}
+            <button className="cerrar" onClick={() => setError(null)} aria-label="Cerrar el aviso">
+              ×
+            </button>
+          </p>
+          {error.detalles.length > 0 && (
+            <details>
+              <summary>Ver detalles ({error.detalles.length})</summary>
+              <ul>
+                {error.detalles.map((d, i) => (
+                  <li key={i}>{d}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
       )}
 
       <div className="cuerpo">
