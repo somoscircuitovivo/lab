@@ -18,6 +18,7 @@ import {
 import { Lienzo, type Modo, type Seleccion } from './editor/Lienzo'
 import { leerEsquema, type Esquema, type Parte } from './modelo/esquema'
 import { ENTRADAS_INICIALES, MEMORIA_INICIAL, simular, type Entradas } from './simulacion/motor'
+import { explicarCortocircuito, explicarSimulacion, revisarEsquema } from './simulacion/diagnostico'
 
 const EJEMPLOS: Record<string, string> = { 'Marcha-paro': marchaParo }
 const CLAVE_GUARDADO = 'circuitovivo-lab:esquema'
@@ -39,6 +40,11 @@ function alternar(s: ReadonlySet<string>, id: string, valor?: boolean): Set<stri
   if (valor ?? !n.has(id)) n.add(id)
   else n.delete(id)
   return n
+}
+
+/** Muestra las referencias (-KM1, -S1 (3-4)) en fuente técnica y sin cortarlas al final de línea. */
+function conRefs(texto: string) {
+  return texto.split(/(-[A-Z][A-Za-z0-9]*(?: \([0-9A-Z]+-[0-9A-Z]+\))?)/).map((t, i) => (i % 2 ? <span key={i} className="ref">{t}</span> : t))
 }
 
 export default function App() {
@@ -122,6 +128,8 @@ export default function App() {
     setSeleccion(null)
   }
 
+  const avisos = useMemo(() => revisarEsquema(esquema), [esquema])
+  const explicaciones = modo === 'simular' ? explicarSimulacion(esquema, entradas, resultado) : []
   const excitados = esquema.componentes.filter((c) => resultado.accionados.has(c.id) || resultado.memoria.excitados.has(c.id))
 
   return (
@@ -239,6 +247,19 @@ export default function App() {
                   </button>
                 </div>
               )}
+              <h3>Revisión del esquema</h3>
+              {avisos.length === 0 ? (
+                <p className="ayuda">Sin avisos.</p>
+              ) : (
+                <ul className="avisos">
+                  {avisos.map((a, i) => (
+                    <li key={i} className={`cv-aviso ${a.nivel === 'grave' ? 'cv-aviso--peligro' : ''}`}>
+                      {a.nivel === 'grave' && <strong>⚠ </strong>}
+                      {conRefs(a.texto)}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </>
           ) : (
             <>
@@ -247,7 +268,7 @@ export default function App() {
               <button onClick={() => cambiarModo('simular')}>↺ Reiniciar</button>
               {resultado.cortocircuitos.map((c, i) => (
                 <p key={i} className="error">
-                  ⚡ {c.descripcion} en {esquema.hojas.find((h) => h.id === c.hoja)?.nombre ?? c.hoja}.
+                  ⚠ {conRefs(explicarCortocircuito(c.descripcion, esquema.hojas.find((h) => h.id === c.hoja)?.nombre ?? c.hoja))}
                 </p>
               ))}
               {resultado.oscila && <p className="error">El circuito no se estabiliza: un contactor se activa y se desactiva sin parar.</p>}
@@ -271,6 +292,18 @@ export default function App() {
                   <li key={id}>{id}: magnetotérmico abierto</li>
                 ))}
               </ul>
+              {explicaciones.length > 0 && (
+                <>
+                  <h3>¿Por qué no funciona?</h3>
+                  <ul className="avisos">
+                    {explicaciones.map((x) => (
+                      <li key={x.componente} className="cv-aviso">
+                        {conRefs(x.texto)}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
             </>
           )}
         </aside>

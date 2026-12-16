@@ -60,7 +60,7 @@ export interface Resultado {
   oscila: boolean
 }
 
-class Redes {
+export class Redes {
   private padre = new Map<string, string>()
   buscar(a: string): string {
     let p = this.padre.get(a) ?? a
@@ -77,8 +77,8 @@ class Redes {
   }
 }
 
-const nodo = (el: string, borne: string) => `${el}:${borne}`
-const FASES = ['L1', 'L2', 'L3'] as const
+export const nodo = (el: string, borne: string) => `${el}:${borne}`
+export const FASES = ['L1', 'L2', 'L3'] as const
 
 /** Pares de bornes que conducen dentro de un elemento, según el estado. */
 export function paresConductores(esq: Esquema, el: Elemento, tipo: string, ent: Entradas, accionados: ReadonlySet<string>): [string, string][] {
@@ -117,12 +117,12 @@ export function paresConductores(esq: Esquema, el: Elemento, tipo: string, ent: 
   }
 }
 
-interface Analisis {
+export interface Analisis {
   redes: Redes
   fuentes: Map<string, Set<string>> // raíz de red -> {'L','N','L1',...}
 }
 
-function analizar(esq: Esquema, ent: Entradas, accionados: ReadonlySet<string>): Analisis {
+export function analizar(esq: Esquema, ent: Entradas, accionados: ReadonlySet<string>): Analisis {
   const redes = new Redes()
   const tipos = new Map(esq.componentes.map((c) => [c.id, c.tipo]))
   // Todas las fases de una misma alimentación son el mismo punto, aunque se dibujen varias veces.
@@ -151,7 +151,7 @@ function analizar(esq: Esquema, ent: Entradas, accionados: ReadonlySet<string>):
   return { redes, fuentes }
 }
 
-const tieneFase = (s?: Set<string>) => !!s && (s.has('L') || s.has('L1') || s.has('L2') || s.has('L3'))
+export const tieneFase = (s?: Set<string>) => !!s && (s.has('L') || s.has('L1') || s.has('L2') || s.has('L3'))
 
 function cargasConTension(esq: Esquema, a: Analisis): Set<string> {
   const r = new Set<string>()

@@ -53,7 +53,7 @@ aside h3:first-child { margin-top: 0; }
 }
 .propiedades input:focus, .propiedades select:focus { border-color: var(--cv-foco); outline: none; }
 .estado { padding-left: 1.1rem; font-size: var(--cv-fs-sm); color: var(--cv-texto-suave); }
-.estado strong, .ref { font-family: var(--cv-font-mono); }
+.estado strong, .ref { font-family: var(--cv-font-mono); font-size: .92em; white-space: nowrap; }
 .zona-lienzo { flex: 1; overflow: auto; background: var(--cv-fondo); padding: var(--cv-esp-4); }
 .zona-lienzo > svg { background: var(--lienzo-fondo); border-radius: var(--cv-radio-lg); box-shadow: var(--cv-sombra-2); }
 .error {
@@ -90,3 +90,6 @@ footer { font-size: var(--cv-fs-xs); padding: var(--cv-esp-2) var(--cv-esp-4); c
 .cable.provisional { stroke: var(--acento); stroke-dasharray: 5 4; pointer-events: none; }
 .cable-zona { stroke: transparent; stroke-width: 10; fill: none; cursor: pointer; }
 @media (max-width: 700px) { .cuerpo { flex-direction: column; } aside { width: auto; border-right: none; border-bottom: 1px solid var(--borde); } }
+.avisos { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--cv-esp-2); }
+.avisos .cv-aviso { font-size: var(--cv-fs-sm); line-height: 1.45; padding: var(--cv-esp-2) var(--cv-esp-3); color: var(--cv-texto-suave); }
+.avisos .cv-aviso strong { color: var(--cv-aviso); }
