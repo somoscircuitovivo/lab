@@ -11,6 +11,7 @@ import {
   borrarConexion,
   borrarElemento,
   cambiarParametro,
+  cambiarRecorrido,
   colocarPlantilla,
   conectar,
   esquemaVacio,
@@ -141,6 +142,7 @@ export default function App() {
   const tipoHoja = esquema.hojas.find((h) => h.id === hoja)?.tipo ?? 'mando'
   // La vista unifilar es solo para ver la potencia; al colocar una pieza se vuelve a multifilar.
   const unifilar = vista === 'unifilar' && tipoHoja === 'potencia' && !pendiente
+  const cableSel = seleccion?.tipo === 'conexion' ? esquema.conexiones.find((c) => c.id === seleccion.id) : undefined
   const elementoSel = seleccion?.tipo === 'elemento' ? esquema.elementos.find((e) => e.id === seleccion.id) : undefined
   const compSel = elementoSel && esquema.componentes.find((c) => c.id === elementoSel.componente)
 
@@ -305,6 +307,26 @@ export default function App() {
               {pendiente && <p className="ayuda">Haz clic en la rejilla para colocar la pieza. Esc para cancelar.</p>}
               {!pendiente && <p className="ayuda">Arrastra para mover. Clic en un borne y luego en otro para cablear. Supr para borrar lo seleccionado.</p>}
 
+              {cableSel && (
+                <div className="propiedades">
+                  <h3>Cable</h3>
+                  <p className="ayuda">Arrastra los cuadraditos para mover cada tramo. Doble clic sobre el cable para hacer un codo nuevo en ese punto.</p>
+                  <div className="botones">
+                    <button disabled={!cableSel.puntos?.length} onClick={() => setEsquema(cambiarRecorrido(esquema, cableSel.id))}>
+                      Recorrido automático
+                    </button>
+                    <button
+                      onClick={() => {
+                        setEsquema(borrarConexion(esquema, cableSel.id))
+                        setSeleccion(null)
+                      }}
+                    >
+                      Borrar
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {compSel && elementoSel && (
                 <div className="propiedades">
                   <h3>Propiedades</h3>
@@ -423,6 +445,7 @@ export default function App() {
               setPendiente(null)
             }}
             onMover={(id, x, y) => setEsquema((s) => moverElemento(s, id, x, y))}
+            onRecorrido={(id, puntos) => setEsquema((s) => cambiarRecorrido(s, id, puntos))}
             onConectar={(a, b) => setEsquema((s) => conectar(s, hoja, a, b))}
             onSeleccionar={setSeleccion}
             onPulsar={(id, ap) => setEntradas((e) => ({ ...e, pulsados: alternar(e.pulsados, id, ap) }))}

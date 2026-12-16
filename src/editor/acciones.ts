@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { VERSION_FORMATO, type Componente, type Elemento, type Esquema, type Parte, type TipoComponente } from '../modelo/esquema'
+import { posicionBorne } from '../simbolos/geometria'
+import { seguirExtremo, type Punto } from './recorrido'
 
 export function esquemaVacio(titulo = 'Esquema nuevo'): Esquema {
   return {
@@ -168,13 +170,38 @@ export function anadirParte(esq: Esquema, componente: string, parte: Parte, hoja
 }
 
 export function moverElemento(esq: Esquema, id: string, x: number, y: number): Esquema {
-  // Los puntos intermedios de sus cables dejan de valer al mover la pieza: se vuelve al trazado automático.
+  const el = esq.elementos.find((e) => e.id === id)
+  if (!el) return esq
+  const movido = { ...el, x, y }
+  // Los cables con recorrido propio lo conservan: la esquina pegada al borne se corre con la pieza.
   const conexiones = esq.conexiones.map((c) => {
-    if (!c.puntos || (c.desde.elemento !== id && c.hasta.elemento !== id)) return c
-    const { puntos: _, ...resto } = c
-    return resto
+    if (!c.puntos?.length || (c.desde.elemento !== id && c.hasta.elemento !== id)) return c
+    let puntos: Punto[] = c.puntos
+    if (c.desde.elemento === id) {
+      const viejo = posicionBorne(esq, el, c.desde.borne)
+      const nuevo = posicionBorne(esq, movido, c.desde.borne)
+      if (viejo && nuevo) puntos = seguirExtremo(puntos, viejo, nuevo)
+    }
+    if (c.hasta.elemento === id) {
+      const viejo = posicionBorne(esq, el, c.hasta.borne)
+      const nuevo = posicionBorne(esq, movido, c.hasta.borne)
+      if (viejo && nuevo) puntos = seguirExtremo([...puntos].reverse(), viejo, nuevo).reverse()
+    }
+    return { ...c, puntos }
   })
-  return { ...esq, elementos: esq.elementos.map((e) => (e.id === id ? { ...e, x, y } : e)), conexiones }
+  return { ...esq, elementos: esq.elementos.map((e) => (e.id === id ? movido : e)), conexiones }
+}
+
+/** Cambia el recorrido de un cable. Sin puntos, vuelve al trazado automático. */
+export function cambiarRecorrido(esq: Esquema, id: string, puntos?: Punto[]): Esquema {
+  return {
+    ...esq,
+    conexiones: esq.conexiones.map((c) => {
+      if (c.id !== id) return c
+      const { puntos: _, ...resto } = c
+      return puntos?.length ? { ...resto, puntos } : resto
+    }),
+  }
 }
 
 export function conectar(esq: Esquema, hoja: string, a: { elemento: string; borne: string }, b: { elemento: string; borne: string }): Esquema {
