@@ -153,7 +153,13 @@ export function anadirParte(esq: Esquema, componente: string, parte: Parte, hoja
 }
 
 export function moverElemento(esq: Esquema, id: string, x: number, y: number): Esquema {
-  return { ...esq, elementos: esq.elementos.map((e) => (e.id === id ? { ...e, x, y } : e)) }
+  // Los puntos intermedios de sus cables dejan de valer al mover la pieza: se vuelve al trazado automático.
+  const conexiones = esq.conexiones.map((c) => {
+    if (!c.puntos || (c.desde.elemento !== id && c.hasta.elemento !== id)) return c
+    const { puntos: _, ...resto } = c
+    return resto
+  })
+  return { ...esq, elementos: esq.elementos.map((e) => (e.id === id ? { ...e, x, y } : e)), conexiones }
 }
 
 export function conectar(esq: Esquema, hoja: string, a: { elemento: string; borne: string }, b: { elemento: string; borne: string }): Esquema {

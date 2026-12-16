@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { leerEsquema, validarEsquema } from './esquema'
 
 const marchaParo = readFileSync(new URL('../../ejemplos/marcha-paro.esq.json', import.meta.url), 'utf8')
@@ -8,6 +8,13 @@ describe('formato .esq.json', () => {
   it('acepta el ejemplo de marcha-paro', () => {
     expect(validarEsquema(JSON.parse(marchaParo))).toEqual([])
     expect(leerEsquema(marchaParo).meta.titulo).toContain('Marcha-paro')
+  })
+
+  it('todos los ejemplos son válidos', () => {
+    for (const f of readdirSync(new URL('../../ejemplos/', import.meta.url))) {
+      if (!f.endsWith('.esq.json')) continue
+      expect(validarEsquema(JSON.parse(readFileSync(new URL(`../../ejemplos/${f}`, import.meta.url), 'utf8'))), f).toEqual([])
+    }
   })
 
   it('detecta bornes inexistentes y referencias rotas', () => {

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useMemo, useRef, useState } from 'react'
+import inversionGiro from '../ejemplos/inversion-giro.esq.json?raw'
 import marchaParo from '../ejemplos/marcha-paro.esq.json?raw'
 import {
   PLANTILLAS,
@@ -20,7 +21,7 @@ import { leerEsquema, type Esquema, type Parte } from './modelo/esquema'
 import { ENTRADAS_INICIALES, MEMORIA_INICIAL, simular, type Entradas } from './simulacion/motor'
 import { explicarCortocircuito, explicarSimulacion, revisarEsquema } from './simulacion/diagnostico'
 
-const EJEMPLOS: Record<string, string> = { 'Marcha-paro': marchaParo }
+const EJEMPLOS: Record<string, string> = { 'Marcha-paro': marchaParo, 'Inversión de giro': inversionGiro }
 const CLAVE_GUARDADO = 'circuitovivo-lab:esquema'
 
 type Pendiente = { tipo: 'plantilla'; plantilla: Plantilla } | { tipo: 'parte'; componente: string; parte: Parte; nombre: string }
