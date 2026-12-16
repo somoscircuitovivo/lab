@@ -17,7 +17,7 @@ Separar componente y elemento permite que, cuando se excita la bobina de KM1, **
 ```json
 {
   "formato": "circuitovivo-esq",
-  "version": 2,
+  "version": 3,
   "meta": { "titulo": "…", "autor": "…", "licencia": "CC-BY-SA-4.0" },
   "hojas": [ { "id": "mando", "nombre": "Esquema de mando", "tipo": "mando" } ],
   "componentes": [ { "id": "KM1", "tipo": "contactor", "etiqueta": "KM1" } ],
@@ -34,10 +34,13 @@ Separar componente y elemento permite que, cuando se excita la bobina de KM1, **
 
 | `tipo` | Partes posibles | Bornes por defecto |
 |---|---|---|
-| `alimentacion_monofasica` | `fase`, `neutro` | `L` / `N` |
-| `red_trifasica` | `red` | `L1 L2 L3` |
-| `fusible` | `fusible` | `1 2` |
+| `alimentacion_monofasica` | `fase`, `neutro`, `tierra` | `L` / `N` / `PE` |
+| `red_trifasica` | `red`, `tierra` | `L1 L2 L3` / `PE` |
+| `red_trifasica_n` | `red`, `tierra` | `L1 L2 L3 N` / `PE` |
+| `fusible` | `fusible` (un polo), `polos` (tripolar) | `1 2` / `1 2 3 4 5 6` |
 | `magnetotermico` | `polos` | `1 2 3 4 5 6` |
+| `magnetotermico_2p` | `polos` | `1 2 3 4` (el segundo polo es el neutro) |
+| `magnetotermico_4p` | `polos` | `1 2 3 4 5 6 7 8` (el cuarto polo es el neutro) |
 | `pulsador_na` | `contacto_na` | `3 4` |
 | `pulsador_nc` | `contacto_nc` | `1 2` |
 | `interruptor` | `contacto_na` | `3 4` (queda enclavado) |
@@ -45,8 +48,8 @@ Separar componente y elemento permite que, cuando se excita la bobina de KM1, **
 | `rele_termico` | `polos`, `contacto_nc`, `contacto_na` | `1 2 3 4 5 6` / `95 96` / `97 98` |
 | `temporizador_conexion` | `bobina`, `contacto_na`, `contacto_nc` | `A1 A2` / `17 18` / `15 16` |
 | `piloto` | `piloto` | `X1 X2` |
-| `motor_trifasico` | `motor` | `U V W` |
-| `motor_trifasico_6` | `motor` | `U1 V1 W1` arriba y `W2 U2 V2` abajo (placa de bornes, para estrella-triángulo) |
+| `motor_trifasico` | `motor`, `tierra` | `U V W` / `PE` |
+| `motor_trifasico_6` | `motor`, `tierra` | `U1 V1 W1` arriba y `W2 U2 V2` abajo (placa de bornes, para estrella-triángulo) |
 
 Los contactos auxiliares de un contactor se numeran con `numeracion` (por ejemplo `["23","24"]` para el segundo contacto NA). Los polos y contactos principales conducen por parejas: 1-2, 3-4, 5-6.
 
@@ -55,6 +58,10 @@ Los contactos auxiliares de un contactor se numeran con `numeracion` (por ejempl
 - `alimentacion_monofasica`, `red_trifasica`: `tension` (V).
 - `piloto`: `color` (`verde`, `rojo`, `amarillo`, `blanco`, `azul`).
 - `temporizador_conexion`: `tiempo` (s).
+
+## Colores de los conductores
+
+El color de los cables no se guarda: la aplicación lo deduce de la alimentación a la que llega cada cable, según la UNE-EN 60445 (L1 o L marrón, L2 negro, L3 gris, N azul y PE verde-amarillo).
 
 ## Qué no se guarda
 
@@ -66,5 +73,6 @@ Cualquier cambio del formato sube `version` y añade su paso en `migrar()` (`src
 
 ### Historial de versiones
 
+- **3** (16-dic-2026): conductor de protección (parte `tierra`, borne `PE`) en alimentaciones y motores; tipos `red_trifasica_n`, `magnetotermico_2p` y `magnetotermico_4p`; fusible tripolar (parte `polos`).
 - **2** (16-dic-2026): añade el tipo `motor_trifasico_6`. Los ficheros de la versión 1 se abren sin cambios y se guardan como versión 2.
 - **1** (15-dic-2026): versión inicial.

@@ -13,6 +13,8 @@ Objetivo: una versión funcional para probar en clase a final de la semana del 1
 
 - Pasos 1, 2 y 3 hechos: editor, simulación, identidad de Circuito Vivo, diagnóstico explicado y los tres ejemplos.
 - Comprobado sin conexión: tras la primera visita, la app, las fuentes, el logo y los ejemplos funcionan sin red.
+- Añadido tras revisar con Jaime: cables con el color de su conductor (UNE-EN 60445), tierra PE, aparatos multipolares (2P, 3P, 4P, fusibles tripolares) y botón para ver la potencia en multifilar o unifilar.
+- La vista unifilar es solo de lectura: junta los cables entre dos aparatos en una línea con un trazo oblicuo por conductor. Se edita siempre en multifilar.
 - Queda el paso 4: pruebas de Jaime y ajustes.
 
 ## Alcance

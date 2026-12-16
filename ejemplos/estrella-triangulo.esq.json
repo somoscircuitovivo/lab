@@ -1,6 +1,6 @@
 {
   "formato": "circuitovivo-esq",
-  "version": 2,
+  "version": 3,
   "meta": {
     "titulo": "Arranque estrella-triángulo de un motor trifásico",
     "descripcion": "S1 activa la línea KM1 y la estrella KM2, y pone a contar el temporizador KT1. Pasados 5 s, KT1 suelta la estrella y conecta el triángulo KM3. KM2 y KM3 llevan enclavamiento eléctrico con sus contactos 21-22 para que nunca coincidan. El motor es de 6 bornes: estrella uniendo W2 U2 V2, triángulo dando fase a W2 U2 V2.",
@@ -48,7 +48,9 @@
     {"id": "p_F1", "componente": "F1", "parte": "polos", "hoja": "potencia", "x": 6, "y": 18},
     {"id": "p_M1", "componente": "M1", "parte": "motor", "hoja": "potencia", "x": 6, "y": 27},
     {"id": "p_KM3", "componente": "KM3", "parte": "contacto_principal", "hoja": "potencia", "x": 16, "y": 27},
-    {"id": "p_KM2", "componente": "KM2", "parte": "contacto_principal", "hoja": "potencia", "x": 6, "y": 38}
+    {"id": "p_KM2", "componente": "KM2", "parte": "contacto_principal", "hoja": "potencia", "x": 6, "y": 38},
+    {"id": "p_PE", "componente": "RED", "parte": "tierra", "hoja": "potencia", "x": 13, "y": 2},
+    {"id": "p_M1_PE", "componente": "M1", "parte": "tierra", "hoja": "potencia", "x": 14, "y": 29}
   ],
   "conexiones": [
     {"id": "m1", "hoja": "mando", "desde": {"elemento": "m_L", "borne": "L"}, "hasta": {"elemento": "m_F2", "borne": "1"}},
@@ -91,6 +93,7 @@
     {"id": "p20", "hoja": "potencia", "desde": {"elemento": "p_M1", "borne": "U2"}, "hasta": {"elemento": "p_KM2", "borne": "3"}},
     {"id": "p21", "hoja": "potencia", "desde": {"elemento": "p_M1", "borne": "V2"}, "hasta": {"elemento": "p_KM2", "borne": "5"}},
     {"id": "p22", "hoja": "potencia", "desde": {"elemento": "p_KM2", "borne": "2"}, "hasta": {"elemento": "p_KM2", "borne": "4"}},
-    {"id": "p23", "hoja": "potencia", "desde": {"elemento": "p_KM2", "borne": "4"}, "hasta": {"elemento": "p_KM2", "borne": "6"}}
+    {"id": "p23", "hoja": "potencia", "desde": {"elemento": "p_KM2", "borne": "4"}, "hasta": {"elemento": "p_KM2", "borne": "6"}},
+    {"id": "p24", "hoja": "potencia", "desde": {"elemento": "p_PE", "borne": "PE"}, "hasta": {"elemento": "p_M1_PE", "borne": "PE"}, "puntos": [[24, 2], [24, 27], [14, 27]]}
   ]
 }

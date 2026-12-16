@@ -21,6 +21,8 @@ export interface PropsSimbolo {
   /** Para el motor de 6 bornes: cómo están conectados los devanados ahora. */
   conexion?: 'estrella' | 'triangulo'
   color?: string
+  /** Vista unifilar: los aparatos multipolares se dibujan con un solo polo. */
+  unifilar?: boolean
 }
 
 /** Contacto de dos bornes vertical, de 0 a H. NA: cuchilla desplazada; NC: cuchilla apoyada con tope. */
@@ -122,7 +124,44 @@ export function Simbolo(p: PropsSimbolo) {
           <text x={0} y={C + 16} textAnchor="middle" className="etiqueta">N</text>
         </>
       )
+    case 'tierra':
+      // En una alimentación, el PE es una barra como la de fase; en un aparato, su borne de tierra de protección.
+      if (p.tipo === 'alimentacion_monofasica' || p.tipo === 'red_trifasica' || p.tipo === 'red_trifasica_n')
+        return (
+          <>
+            <line x1={0} y1={-C} x2={0} y2={0} />
+            <line x1={-C * 0.8} y1={-C} x2={C * 0.8} y2={-C} strokeWidth={3} />
+            <text x={0} y={-C - 6} textAnchor="middle" className="etiqueta">
+              PE
+            </text>
+          </>
+        )
+      // Tierra de protección: símbolo de tierra rodeado por un círculo (IEC 60417-5019), dibujado desde cero.
+      return (
+        <>
+          <line x1={0} y1={0} x2={0} y2={C * 0.9} />
+          <circle cx={0} cy={C * 1.25} r={C * 0.62} fill="var(--fondo)" />
+          <line x1={-C * 0.38} y1={C * 1.05} x2={C * 0.38} y2={C * 1.05} />
+          <line x1={-C * 0.25} y1={C * 1.25} x2={C * 0.25} y2={C * 1.25} />
+          <line x1={-C * 0.12} y1={C * 1.45} x2={C * 0.12} y2={C * 1.45} />
+          <line x1={0} y1={C * 0.63} x2={0} y2={C * 1.05} />
+          <text x={C * 0.8} y={C * 1.4} className="etiqueta">
+            PE
+          </text>
+        </>
+      )
     case 'red':
+      if (p.unifilar)
+        return (
+          <>
+            <line x1={0} y1={-C} x2={0} y2={0} />
+            <line x1={-C * 0.6} y1={-C} x2={C * 0.6} y2={-C} strokeWidth={3} />
+            <text x={0} y={-C - 6} textAnchor="middle" className="etiqueta">
+              {p.bornes.includes('N') ? '3/N~' : '3~'}
+            </text>
+            <Etiqueta texto={p.etiqueta} x={-C} y={-C} />
+          </>
+        )
       return (
         <>
           {p.bornes.map((b, i) => (
@@ -131,7 +170,7 @@ export function Simbolo(p: PropsSimbolo) {
               <text x={i * 2 * C} y={-C - 6} textAnchor="middle" className="etiqueta">{b}</text>
             </g>
           ))}
-          <line x1={-C * 0.6} y1={-C} x2={4 * C + C * 0.6} y2={-C} strokeWidth={3} />
+          <line x1={-C * 0.6} y1={-C} x2={(p.bornes.length - 1) * 2 * C + C * 0.6} y2={-C} strokeWidth={3} />
           <Etiqueta texto={p.etiqueta} x={-C} y={-C} />
         </>
       )
@@ -179,13 +218,24 @@ export function Simbolo(p: PropsSimbolo) {
       )
     case 'polos':
     case 'contacto_principal': {
+      const polos = p.unifilar ? 1 : Math.max(1, p.bornes.length / 2)
       const pos: [number, number][] = []
-      for (let i = 0; i < 3; i++) pos.push([i * 2 * C, 0], [i * 2 * C, H])
+      for (let i = 0; i < polos; i++) pos.push([i * 2 * C, 0], [i * 2 * C, H])
+      const ancho = (polos - 1) * 2 * C
+      const magneto = p.tipo === 'magnetotermico' || p.tipo === 'magnetotermico_2p' || p.tipo === 'magnetotermico_4p'
+      // El último polo de los magnetotérmicos 2P y 4P es el neutro.
+      const neutro = !p.unifilar && (p.tipo === 'magnetotermico_2p' || p.tipo === 'magnetotermico_4p') ? polos - 1 : -1
       return (
         <>
-          {[0, 1, 2].map((i) => (
+          {Array.from({ length: polos }, (_, i) => i).map((i) => (
             <g key={i} transform={`translate(${i * 2 * C} 0)`}>
-              {p.tipo === 'rele_termico' ? (
+              {p.tipo === 'fusible' ? (
+                <>
+                  <line x1={0} y1={0} x2={0} y2={H} />
+                  <rect x={-6} y={H * 0.25} width={12} height={H * 0.5} fill="var(--fondo)" />
+                  <line x1={0} y1={H * 0.25} x2={0} y2={H * 0.75} />
+                </>
+              ) : p.tipo === 'rele_termico' ? (
                 <>
                   <line x1={0} y1={0} x2={0} y2={H * 0.3} />
                   <line x1={0} y1={H * 0.7} x2={0} y2={H} />
@@ -195,15 +245,20 @@ export function Simbolo(p: PropsSimbolo) {
                 <>
                   <Contacto nc={false} cerrado={cerrado} />
                   {p.parte === 'contacto_principal' && <path d={`M0 ${H * 0.3} a4 4 0 0 1 -6 4`} fill="none" />}
-                  {p.tipo === 'magnetotermico' && <path d={`M-4 ${H * 0.3 - 4} l8 8 M-4 ${H * 0.3 + 4} l8 -8`} />}
+                  {magneto && i !== neutro && <path d={`M-4 ${H * 0.3 - 4} l8 8 M-4 ${H * 0.3 + 4} l8 -8`} />}
+                  {i === neutro && (
+                    <text x={7} y={H * 0.3 - 2} className="borne">
+                      N
+                    </text>
+                  )}
                 </>
               )}
             </g>
           ))}
-          {p.tipo === 'rele_termico' && <rect x={-12} y={H * 0.25} width={4 * C + 18} height={H * 0.5} fill="none" strokeDasharray="4 2" />}
-          {p.tipo !== 'rele_termico' && <line x1={-6} y1={H / 2} x2={4 * C - 6} y2={H / 2} strokeDasharray="3 2" />}
+          {p.tipo === 'rele_termico' && <rect x={-12} y={H * 0.25} width={ancho + 18} height={H * 0.5} fill="none" strokeDasharray="4 2" />}
+          {p.tipo !== 'rele_termico' && p.tipo !== 'fusible' && polos > 1 && <line x1={-6} y1={H / 2} x2={ancho - 6} y2={H / 2} strokeDasharray="3 2" />}
           <Etiqueta texto={p.etiqueta} x={-16} />
-          <Bornes bornes={p.bornes} posiciones={pos} />
+          {!p.unifilar && <Bornes bornes={p.bornes} posiciones={pos} />}
         </>
       )
     }
@@ -212,6 +267,22 @@ export function Simbolo(p: PropsSimbolo) {
       const cy = C * 3
       const seis = p.bornes.length === 6
       const abajo = ALTO_MOTOR_6 * C
+      if (p.unifilar)
+        return (
+          <>
+            <line x1={0} y1={0} x2={0} y2={cy - r} />
+            <circle cx={0} cy={cy} r={r} fill="var(--fondo)" className={p.gira ? 'excitado' : ''} />
+            <text x={0} y={cy - 2} textAnchor="middle" className="motor-m">M</text>
+            <text x={0} y={cy + 14} textAnchor="middle" className="borne">{p.conexion === 'estrella' ? '3~ Y' : p.conexion === 'triangulo' ? '3~ Δ' : '3~'}</text>
+            {seis && <line x1={0} y1={cy + r} x2={0} y2={abajo} />}
+            {p.gira !== 0 && p.gira !== undefined && (
+              <g className={p.gira === 1 ? 'giro' : 'giro inverso'} style={{ transformOrigin: `0px ${cy}px` }}>
+                <path d={`M${r + 6} ${cy} a${r + 6} ${r + 6} 0 0 1 ${-(r + 6)} ${r + 6}`} fill="none" markerEnd="url(#flecha)" />
+              </g>
+            )}
+            <Etiqueta texto={p.etiqueta} x={-r - 6} y={cy} />
+          </>
+        )
       return (
         <>
           <line x1={0} y1={0} x2={C * 2 - r * 0.7} y2={cy - r * 0.7} />

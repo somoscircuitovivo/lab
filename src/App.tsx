@@ -20,8 +20,9 @@ import {
   type Plantilla,
 } from './editor/acciones'
 import { IconoPieza } from './simbolos/IconoPieza'
+import { COLOR_CONDUCTOR, NOMBRE_CONDUCTOR, type Conductor } from './simulacion/conductores'
 import { Lienzo, type Modo, type Seleccion } from './editor/Lienzo'
-import { leerEsquema, type Esquema, type Parte } from './modelo/esquema'
+import { esAlimentacion, esMagnetotermico, leerEsquema, type Esquema, type Parte } from './modelo/esquema'
 import { ENTRADAS_INICIALES, MEMORIA_INICIAL, simular, type Entradas } from './simulacion/motor'
 import { explicarCortocircuito, explicarSimulacion, revisarEsquema } from './simulacion/diagnostico'
 
@@ -52,9 +53,47 @@ function conRefs(texto: string) {
   return texto.split(/(-[A-Z][A-Za-z0-9]*(?: \([0-9A-Z]+-[0-9A-Z]+\))?)/).map((t, i) => (i % 2 ? <span key={i} className="ref">{t}</span> : t))
 }
 
+function Leyenda() {
+  const tramo = (color: string, extra?: React.ReactNode, discontinuo = false) => (
+    <svg width={28} height={12} viewBox="0 0 28 12" aria-hidden="true">
+      <line x1={3} y1={6} x2={25} y2={6} stroke={color} strokeWidth={3} strokeDasharray={discontinuo ? '5 3' : undefined} />
+      {extra}
+    </svg>
+  )
+  const filas: [Conductor, React.ReactNode][] = [
+    ['L1', tramo(COLOR_CONDUCTOR.L1)],
+    ['L2', tramo(COLOR_CONDUCTOR.L2)],
+    ['L3', tramo(COLOR_CONDUCTOR.L3)],
+    ['N', tramo(COLOR_CONDUCTOR.N)],
+    ['PE', tramo(COLOR_CONDUCTOR.PE, <line x1={3} y1={6} x2={25} y2={6} stroke="#f2d300" strokeWidth={3} strokeDasharray="4 4" />)],
+  ]
+  return (
+    <ul className="leyenda">
+      {filas.map(([c, dibujo]) => (
+        <li key={c}>
+          {dibujo}
+          {NOMBRE_CONDUCTOR[c]}
+        </li>
+      ))}
+      <li>
+        {tramo('#3d444d', undefined, true)}
+        Cambia según el estado
+      </li>
+      <li>
+        <svg width={28} height={12} viewBox="0 0 28 12" aria-hidden="true">
+          <line x1={3} y1={6} x2={25} y2={6} stroke="#B6FF3B" strokeWidth={9} strokeLinecap="round" />
+          <line x1={3} y1={6} x2={25} y2={6} stroke={COLOR_CONDUCTOR.L1} strokeWidth={3} />
+        </svg>
+        Con tensión (simulación)
+      </li>
+    </ul>
+  )
+}
+
 export default function App() {
   const [esquema, setEsquema] = useState<Esquema>(cargarInicial)
   const [hoja, setHoja] = useState('mando')
+  const [vista, setVista] = useState<'multifilar' | 'unifilar'>('multifilar')
   const [modo, setModo] = useState<Modo>('editar')
   const [entradas, setEntradas] = useState<Entradas>(ENTRADAS_INICIALES)
   const [seleccion, setSeleccion] = useState<Seleccion | null>(null)
@@ -100,6 +139,8 @@ export default function App() {
   }, [modo, seleccion])
 
   const tipoHoja = esquema.hojas.find((h) => h.id === hoja)?.tipo ?? 'mando'
+  // La vista unifilar es solo para ver la potencia; al colocar una pieza se vuelve a multifilar.
+  const unifilar = vista === 'unifilar' && tipoHoja === 'potencia' && !pendiente
   const elementoSel = seleccion?.tipo === 'elemento' ? esquema.elementos.find((e) => e.id === seleccion.id) : undefined
   const compSel = elementoSel && esquema.componentes.find((c) => c.id === elementoSel.componente)
 
@@ -178,6 +219,17 @@ export default function App() {
             {h.nombre}
           </button>
         ))}
+        {tipoHoja === 'potencia' && (
+          <div className="vista" role="group" aria-label="Forma de dibujar la potencia">
+            {unifilar && <span className="nota-vista">Solo lectura: vuelve a multifilar para editar.</span>}
+            <button className={!unifilar ? 'activo' : ''} onClick={() => setVista('multifilar')} title="Un cable por conductor: L1, L2, L3, N y PE">
+              Multifilar
+            </button>
+            <button className={unifilar ? 'activo' : ''} onClick={() => setVista('unifilar')} title="Una sola línea por grupo de conductores, con un trazo por conductor">
+              Unifilar
+            </button>
+          </div>
+        )}
       </nav>
 
       {error && (
@@ -224,8 +276,8 @@ export default function App() {
                       .map((c) => (
                         <details key={c.id}>
                           <summary>
-                            {c.tipo === 'alimentacion_monofasica' ? (
-                              `Alimentación ${c.etiqueta ?? ''}`
+                            {esAlimentacion(c.tipo) ? (
+                              `${NOMBRE_TIPO[c.tipo][0].toUpperCase()}${NOMBRE_TIPO[c.tipo].slice(1)} ${c.tipo === 'alimentacion_monofasica' ? '' : (c.etiqueta ?? '')}`
                             ) : (
                               <>
                                 <span className="ref">-{c.etiqueta ?? c.id}</span> {NOMBRE_TIPO[c.tipo]}
@@ -349,6 +401,8 @@ export default function App() {
               )}
             </>
           )}
+          <h3>Colores de los cables</h3>
+          <Leyenda />
         </aside>
 
         <main className="zona-lienzo">
@@ -360,6 +414,7 @@ export default function App() {
             resultado={resultado}
             seleccion={seleccion}
             colocando={!!pendiente}
+            unifilar={unifilar}
             onColocar={(x, y) => {
               if (!pendiente) return
               const r = pendiente.tipo === 'plantilla' ? colocarPlantilla(esquema, pendiente.plantilla, x, y) : anadirParte(esquema, pendiente.componente, pendiente.parte, hoja, x, y)
@@ -376,7 +431,7 @@ export default function App() {
               setEntradas((e) =>
                 tipo === 'interruptor'
                   ? { ...e, interruptoresCerrados: alternar(e.interruptoresCerrados, id) }
-                  : tipo === 'magnetotermico'
+                  : esMagnetotermico(tipo)
                     ? { ...e, magnetotermicosAbiertos: alternar(e.magnetotermicosAbiertos, id) }
                     : { ...e, termicosDisparados: alternar(e.termicosDisparados, id) },
               )

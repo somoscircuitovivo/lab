@@ -24,6 +24,7 @@ export function posicionesBornes(parte: Parte, n: number): [number, number][] {
   switch (parte) {
     case 'fase':
     case 'neutro':
+    case 'tierra':
       return [[0, 0]]
     case 'red':
       return Array.from({ length: n }, (_, i) => [i * 2, 0] as [number, number])
@@ -52,12 +53,14 @@ export function cajaRelativa(parte: Parte, nBornes = 0): Caja {
     case 'neutro':
       return { x: -1, y: 0, ancho: 2, alto: 2 }
     case 'red':
-      return { x: -1, y: -2, ancho: 6, alto: 2 }
+      return { x: -1, y: -2, ancho: nBornes ? (nBornes - 1) * 2 + 2 : 6, alto: 2 }
+    case 'tierra':
+      return { x: -1, y: -2, ancho: 2, alto: 4 }
     case 'motor':
       return { x: -1, y: 0, ancho: 6, alto: nBornes === 6 ? ALTO_MOTOR_6 : 5 }
     case 'polos':
     case 'contacto_principal':
-      return { x: -1.5, y: 0, ancho: 7, alto: ALTO }
+      return { x: -1.5, y: 0, ancho: nBornes ? (nBornes / 2 - 1) * 2 + 3 : 7, alto: ALTO }
     default:
       return { x: -1.5, y: 0, ancho: 3, alto: ALTO }
   }
@@ -70,4 +73,19 @@ export function posicionBorne(esq: Esquema, el: Elemento, borne: string): [numbe
   if (i < 0) return null
   const [dx, dy] = posicionesBornes(el.parte, bornes.length)[i]
   return [el.x + dx, el.y + dy]
+}
+
+/** Partes que en unifilar se dibujan con una sola línea por fila de bornes. */
+export function esMultipolar(parte: Parte): boolean {
+  return parte === 'red' || parte === 'polos' || parte === 'contacto_principal' || parte === 'motor'
+}
+
+/**
+ * Punto (celdas absolutas) al que llega un cable en la vista unifilar: en los aparatos multipolares,
+ * todos los bornes de una misma fila se juntan en la columna del primer polo.
+ */
+export function posicionUnifilar(esq: Esquema, el: Elemento, borne: string): [number, number] | null {
+  const p = posicionBorne(esq, el, borne)
+  if (!p || !esMultipolar(el.parte)) return p
+  return [el.x, p[1]]
 }

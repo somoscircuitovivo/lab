@@ -1,6 +1,6 @@
 {
   "formato": "circuitovivo-esq",
-  "version": 2,
+  "version": 3,
   "meta": {
     "titulo": "Inversión de giro de un motor trifásico",
     "descripcion": "Dos contactores: KM1 gira a derechas y KM2 a izquierdas porque intercambia L1 y L3. Cada uno lleva en serie un contacto NC del otro (enclavamiento eléctrico) para que nunca se activen a la vez. Para cambiar de sentido hay que parar antes con S0.",
@@ -48,7 +48,9 @@
     {"id": "p_KM1", "componente": "KM1", "parte": "contacto_principal", "hoja": "potencia", "x": 6, "y": 13},
     {"id": "p_KM2", "componente": "KM2", "parte": "contacto_principal", "hoja": "potencia", "x": 14, "y": 13},
     {"id": "p_F1", "componente": "F1", "parte": "polos", "hoja": "potencia", "x": 6, "y": 23},
-    {"id": "p_M1", "componente": "M1", "parte": "motor", "hoja": "potencia", "x": 6, "y": 30}
+    {"id": "p_M1", "componente": "M1", "parte": "motor", "hoja": "potencia", "x": 6, "y": 30},
+    {"id": "p_PE", "componente": "RED", "parte": "tierra", "hoja": "potencia", "x": 13, "y": 2},
+    {"id": "p_M1_PE", "componente": "M1", "parte": "tierra", "hoja": "potencia", "x": 14, "y": 32}
   ],
   "conexiones": [
     {"id": "m1", "hoja": "mando", "desde": {"elemento": "m_L", "borne": "L"}, "hasta": {"elemento": "m_F2", "borne": "1"}},
@@ -87,6 +89,7 @@
     {"id": "p15", "hoja": "potencia", "desde": {"elemento": "p_KM2", "borne": "6"}, "hasta": {"elemento": "p_F1", "borne": "1"}, "puntos": [[18, 18], [6, 18]]},
     {"id": "p16", "hoja": "potencia", "desde": {"elemento": "p_F1", "borne": "2"}, "hasta": {"elemento": "p_M1", "borne": "U"}},
     {"id": "p17", "hoja": "potencia", "desde": {"elemento": "p_F1", "borne": "4"}, "hasta": {"elemento": "p_M1", "borne": "V"}},
-    {"id": "p18", "hoja": "potencia", "desde": {"elemento": "p_F1", "borne": "6"}, "hasta": {"elemento": "p_M1", "borne": "W"}}
+    {"id": "p18", "hoja": "potencia", "desde": {"elemento": "p_F1", "borne": "6"}, "hasta": {"elemento": "p_M1", "borne": "W"}},
+    {"id": "p19", "hoja": "potencia", "desde": {"elemento": "p_PE", "borne": "PE"}, "hasta": {"elemento": "p_M1_PE", "borne": "PE"}, "puntos": [[24, 2], [24, 30], [14, 30]]}
   ]
 }

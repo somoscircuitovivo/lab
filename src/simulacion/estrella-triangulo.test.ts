@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { leerEsquema } from '../modelo/esquema'
+import { leerEsquema, VERSION_FORMATO } from '../modelo/esquema'
 import { ENTRADAS_INICIALES, MEMORIA_INICIAL, simular, type Entradas } from './motor'
 import { explicarSimulacion, revisarEsquema } from './diagnostico'
 
@@ -55,9 +55,9 @@ describe('arranque estrella-triángulo', () => {
     expect(t).toContain('Para la estrella tienen que unirse: Los contactos principales de -KM2 están abiertos')
   })
 
-  it('un esquema de la versión 1 se abre y pasa a la 2', () => {
+  it('un esquema de la versión 1 se abre y pasa a la actual', () => {
     const v1 = JSON.parse(readFileSync(new URL('../../ejemplos/marcha-paro.esq.json', import.meta.url), 'utf8'))
     v1.version = 1
-    expect(leerEsquema(JSON.stringify(v1)).version).toBe(2)
+    expect(leerEsquema(JSON.stringify(v1)).version).toBe(VERSION_FORMATO)
   })
 })
