@@ -34,6 +34,8 @@ interface Props {
   onConmutar: (componente: string) => void
   /** Nuevo recorrido de un cable (sin puntos: trazado automático). */
   onRecorrido: (id: string, puntos?: Punto[]) => void
+  /** Escala del dibujo (1 = 100 %). */
+  zoom?: number
   /** Vista unifilar de la potencia: cada grupo de cables entre dos aparatos se dibuja como una sola línea. Solo lectura. */
   unifilar?: boolean
 }
@@ -130,7 +132,8 @@ export function Lienzo(p: Props) {
 
   const celdaDe = (ev: { clientX: number; clientY: number }): [number, number] => {
     const r = svg.current!.getBoundingClientRect()
-    return [(ev.clientX - r.left) / CELDA, (ev.clientY - r.top) / CELDA]
+    const z = p.zoom ?? 1
+    return [(ev.clientX - r.left) / (CELDA * z), (ev.clientY - r.top) / (CELDA * z)]
   }
 
   const maxX = Math.max(40, ...elementos.map((e) => e.x + 10))
@@ -140,8 +143,9 @@ export function Lienzo(p: Props) {
     <svg
       ref={svg}
       className={`lienzo modo-${p.modo}${p.colocando ? ' colocando' : ''}`}
-      width={maxX * CELDA}
-      height={maxY * CELDA}
+      width={maxX * CELDA * (p.zoom ?? 1)}
+      height={maxY * CELDA * (p.zoom ?? 1)}
+      viewBox={`0 0 ${maxX * CELDA} ${maxY * CELDA}`}
       onPointerMove={(ev) => {
         const [x, y] = celdaDe(ev)
         setRaton([x, y])
