@@ -23,6 +23,7 @@ import {
 } from './editor/acciones'
 import { IconoPieza } from './simbolos/IconoPieza'
 import { COLOR_CONDUCTOR, NOMBRE_CONDUCTOR, type Conductor } from './simulacion/conductores'
+import { useHistorial } from './editor/historial'
 import { Lienzo, type Modo, type Seleccion } from './editor/Lienzo'
 import { esAlimentacion, esMagnetotermico, leerEsquema, type Esquema, type Parte } from './modelo/esquema'
 import { ENTRADAS_INICIALES, MEMORIA_INICIAL, simular, type Entradas } from './simulacion/motor'
@@ -116,7 +117,8 @@ function Leyenda() {
 }
 
 export default function App() {
-  const [esquema, setEsquema] = useState<Esquema>(cargarInicial)
+  const historial = useHistorial<Esquema>(cargarInicial)
+  const { valor: esquema, set: setEsquema, deshacer, rehacer } = historial
   const [hoja, setHoja] = useState('mando')
   const [vista, setVista] = useState<'multifilar' | 'unifilar'>('multifilar')
   const [dividido, setDividido] = useState(true)
@@ -162,8 +164,17 @@ export default function App() {
   // Teclado: Supr borra la selección
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
-      if (modo !== 'editar' || !seleccion) return
-      if ((e.target as HTMLElement).tagName === 'INPUT') return
+      if (modo !== 'editar') return
+      const t = (e.target as HTMLElement).tagName
+      if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA') return
+      // Ctrl+Z deshace; Ctrl+Y o Ctrl+Mayús+Z rehace (Cmd en Mac).
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z' || e.key === 'y' || e.key === 'Y')) {
+        e.preventDefault()
+        if (e.key.toLowerCase() === 'y' || e.shiftKey) rehacer()
+        else deshacer()
+        return
+      }
+      if (!seleccion) return
       if (e.key === 'Delete' || e.key === 'Backspace') {
         setEsquema((s) => (seleccion.tipo === 'elemento' ? borrarElemento(s, seleccion.id) : borrarConexion(s, seleccion.id)))
         setSeleccion(null)
@@ -172,7 +183,7 @@ export default function App() {
     }
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
-  }, [modo, seleccion])
+  }, [modo, seleccion, deshacer, rehacer, setEsquema])
 
   const tipoHoja = esquema.hojas.find((h) => h.id === hoja)?.tipo ?? 'mando'
   // Mando y potencia a la vez (dividido) o una sola hoja. La hoja activa es la del último panel tocado.
@@ -231,8 +242,14 @@ export default function App() {
             Circuito Vivo <span className="cv-resaltado">Lab</span>
           </h1>
         </div>
-        <input className="titulo" value={esquema.meta.titulo} onChange={(e) => setEsquema({ ...esquema, meta: { ...esquema.meta, titulo: e.target.value } })} aria-label="Título del esquema" />
+        <input className="titulo" value={esquema.meta.titulo} onChange={(e) => setEsquema({ ...esquema, meta: { ...esquema.meta, titulo: e.target.value } }, 'titulo')} aria-label="Título del esquema" />
         <div className="acciones">
+          <button onClick={deshacer} disabled={!historial.puedeDeshacer || modo !== 'editar'} title="Deshacer (Ctrl+Z)" aria-label="Deshacer">
+            ↶
+          </button>
+          <button onClick={rehacer} disabled={!historial.puedeRehacer || modo !== 'editar'} title="Rehacer (Ctrl+Y)" aria-label="Rehacer">
+            ↷
+          </button>
           <button onClick={() => confirm('¿Empezar un esquema nuevo? Se perderá el actual si no lo has guardado.') && setEsquema(esquemaVacio())}>Nuevo</button>
           <label className="boton">
             Abrir
@@ -394,11 +411,11 @@ export default function App() {
                   <h3>Propiedades</h3>
                   <label>
                     Referencia
-                    <input value={compSel.etiqueta ?? ''} onChange={(e) => setEsquema(renombrarComponente(esquema, compSel.id, e.target.value))} />
+                    <input value={compSel.etiqueta ?? ''} onChange={(e) => setEsquema(renombrarComponente(esquema, compSel.id, e.target.value), `ref:${compSel.id}`)} />
                   </label>
                   <label>
                     Descripción
-                    <input value={compSel.descripcion ?? ''} onChange={(e) => setEsquema({ ...esquema, componentes: esquema.componentes.map((c) => (c.id === compSel.id ? { ...c, descripcion: e.target.value } : c)) })} />
+                    <input value={compSel.descripcion ?? ''} onChange={(e) => setEsquema({ ...esquema, componentes: esquema.componentes.map((c) => (c.id === compSel.id ? { ...c, descripcion: e.target.value } : c)) }, `desc:${compSel.id}`)} />
                   </label>
                   {compSel.tipo === 'temporizador_conexion' && (
                     <label>
