@@ -29,6 +29,27 @@ import { aparatosDelCorto, explicarCortocircuito, explicarSimulacion, revisarEsq
 
 const EJEMPLOS: Record<string, string> = { 'Marcha-paro': marchaParo, 'Inversión de giro': inversionGiro, 'Estrella-triángulo': estrellaTriangulo }
 const CLAVE_GUARDADO = 'circuitovivo-lab:esquema'
+const CLAVE_ANCHO = 'circuitovivo-lab:ancho-panel'
+const CLAVE_PLEGADO = 'circuitovivo-lab:panel-plegado'
+const ANCHO_INICIAL = 272
+const ANCHO_MIN = 170
+const ANCHO_MAX = 480
+
+function leerPreferencia(clave: string): string | null {
+  try {
+    return localStorage.getItem(clave)
+  } catch {
+    return null
+  }
+}
+
+function guardarPreferencia(clave: string, valor: string) {
+  try {
+    localStorage.setItem(clave, valor)
+  } catch {
+    /* sin almacenamiento (modo privado): la preferencia dura hasta cerrar la página */
+  }
+}
 const ZOOM_MIN = 0.4
 const ZOOM_MAX = 2
 
@@ -98,6 +119,15 @@ export default function App() {
   const [hoja, setHoja] = useState('mando')
   const [vista, setVista] = useState<'multifilar' | 'unifilar'>('multifilar')
   const [dividido, setDividido] = useState(true)
+  // Panel lateral de elementos: ancho ajustable y plegable; se recuerda en el dispositivo.
+  const panel = useRef<HTMLElement>(null)
+  const [anchoPanel, setAnchoPanel] = useState(() => Number(leerPreferencia(CLAVE_ANCHO)) || ANCHO_INICIAL)
+  const [plegado, setPlegado] = useState(() => leerPreferencia(CLAVE_PLEGADO) === 'si')
+  const [redimensionando, setRedimensionando] = useState(false)
+  const cambiarPlegado = (si: boolean) => {
+    setPlegado(si)
+    guardarPreferencia(CLAVE_PLEGADO, si ? 'si' : 'no')
+  }
   const [zoom, setZoom] = useState<Record<string, number>>({})
   const [modo, setModo] = useState<Modo>('editar')
   const [entradas, setEntradas] = useState<Entradas>(ENTRADAS_INICIALES)
@@ -255,10 +285,20 @@ export default function App() {
       )}
 
       <div className="cuerpo">
-        <aside>
+        {plegado ? (
+          <aside className="plegado">
+            <button className="plegar" onClick={() => cambiarPlegado(false)} title="Mostrar el panel de elementos" aria-label="Mostrar el panel de elementos">
+              »
+            </button>
+          </aside>
+        ) : (
+        <aside ref={panel} style={{ width: anchoPanel }}>
+          <button className="plegar" onClick={() => cambiarPlegado(true)} title="Ocultar el panel para tener más sitio para el esquema" aria-label="Ocultar el panel de elementos">
+            «
+          </button>
           {modo === 'editar' ? (
             <>
-              <h3>Piezas nuevas</h3>
+              <h3>Elementos</h3>
               <div className="arbol">
                 {CATEGORIAS.map((cat) => {
                   const piezas = PLANTILLAS.filter((p) => p.hoja === tipoHoja && p.categoria === cat)
@@ -435,6 +475,28 @@ export default function App() {
           <h3>Colores de los cables</h3>
           <Leyenda />
         </aside>
+        )}
+        {!plegado && (
+          <div
+            className="separador"
+            role="separator"
+            aria-orientation="vertical"
+            title="Arrastra para cambiar el ancho del panel"
+            onPointerDown={(ev) => {
+              ;(ev.target as Element).setPointerCapture(ev.pointerId)
+              setRedimensionando(true)
+            }}
+            onPointerMove={(ev) => {
+              if (!redimensionando || !panel.current) return
+              const izquierda = panel.current.getBoundingClientRect().left
+              setAnchoPanel(Math.round(Math.min(ANCHO_MAX, Math.max(ANCHO_MIN, ev.clientX - izquierda))))
+            }}
+            onPointerUp={() => {
+              setRedimensionando(false)
+              guardarPreferencia(CLAVE_ANCHO, String(anchoPanel))
+            }}
+          />
+        )}
 
         <main className="zona-lienzo">
           {resultado.cortocircuitos.map((c, i) => {
