@@ -50,7 +50,7 @@
     {"id": "p_KM3", "componente": "KM3", "parte": "contacto_principal", "hoja": "potencia", "x": 16, "y": 27},
     {"id": "p_KM2", "componente": "KM2", "parte": "contacto_principal", "hoja": "potencia", "x": 6, "y": 38},
     {"id": "p_PE", "componente": "RED", "parte": "tierra", "hoja": "potencia", "x": 13, "y": 2},
-    {"id": "p_M1_PE", "componente": "M1", "parte": "tierra", "hoja": "potencia", "x": 14, "y": 29}
+    {"id": "p_M1_PE", "componente": "M1", "parte": "tierra", "hoja": "potencia", "x": 24, "y": 30}
   ],
   "conexiones": [
     {"id": "m1", "hoja": "mando", "desde": {"elemento": "m_L", "borne": "L"}, "hasta": {"elemento": "m_F2", "borne": "1"}},
@@ -94,6 +94,6 @@
     {"id": "p21", "hoja": "potencia", "desde": {"elemento": "p_M1", "borne": "V2"}, "hasta": {"elemento": "p_KM2", "borne": "5"}},
     {"id": "p22", "hoja": "potencia", "desde": {"elemento": "p_KM2", "borne": "2"}, "hasta": {"elemento": "p_KM2", "borne": "4"}},
     {"id": "p23", "hoja": "potencia", "desde": {"elemento": "p_KM2", "borne": "4"}, "hasta": {"elemento": "p_KM2", "borne": "6"}},
-    {"id": "p24", "hoja": "potencia", "desde": {"elemento": "p_PE", "borne": "PE"}, "hasta": {"elemento": "p_M1_PE", "borne": "PE"}, "puntos": [[24, 2], [24, 27], [14, 27]]}
+    {"id": "p24", "hoja": "potencia", "desde": {"elemento": "p_PE", "borne": "PE"}, "hasta": {"elemento": "p_M1_PE", "borne": "PE"}, "puntos": [[24, 2]]}
   ]
 }

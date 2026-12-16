@@ -6,6 +6,7 @@ import { bornesDeElemento, esMagnetotermico, type Esquema } from '../modelo/esqu
 import { CELDA, cajaRelativa, posicionBorne, posicionesBornes, posicionUnifilar } from '../simbolos/geometria'
 import { Simbolo } from '../simbolos/Simbolo'
 import { moverElemento } from './acciones'
+import { rutasAutomaticas } from './enrutado'
 import { esquinas, esVertical, moverTramo, partirTramo, prepararTramo, recorrido, type Punto } from './recorrido'
 import { COLOR_CONDUCTOR, identificarConductores } from '../simulacion/conductores'
 import { paresConductores, type Entradas, type Resultado } from '../simulacion/motor'
@@ -89,6 +90,11 @@ export function Lienzo(p: Props) {
   const comps = new Map(p.esquema.componentes.map((c) => [c.id, c]))
   // Mientras se arrastra una pieza, sus cables se ven como quedarán al soltarla.
   const vistaArrastre = arrastre ? moverElemento(p.esquema, arrastre.id, arrastre.x, arrastre.y) : null
+  // Cables sin recorrido propio: trazado que esquiva aparatos y otros cables.
+  const rutas = useMemo(
+    () => rutasAutomaticas(arrastre ? moverElemento(p.esquema, arrastre.id, arrastre.x, arrastre.y) : p.esquema, p.hoja),
+    [p.esquema, p.hoja, arrastre],
+  )
   const editable = p.modo === 'editar' && !p.unifilar
   // Lo que forma parte de un cortocircuito se pinta en rojo.
   const cortoCx = new Set(p.resultado.cortocircuitos.flatMap((c) => c.conexiones))
@@ -209,7 +215,7 @@ export function Lienzo(p: Props) {
         const b = posicionBorne(p.esquema, mover(eb), cx.hasta.borne)
         if (!a || !b) return null
         const puntos = arrastre && (arrastre.id === ea.id || arrastre.id === eb.id) ? vistaArrastre?.conexiones.find((c) => c.id === cx.id)?.puntos : cx.puntos
-        const pts = tramo?.cx === cx.id ? moverTramo(tramo.pts, tramo.i, tramo.vertical, tramo.d) : recorrido(a, b, puntos)
+        const pts = tramo?.cx === cx.id ? moverTramo(tramo.pts, tramo.i, tramo.vertical, tramo.d) : puntos?.length ? recorrido(a, b, puntos) : (rutas.get(cx.id) ?? recorrido(a, b))
         const d = camino(pts)
         const tension = p.modo === 'simular' && p.resultado.conexionesConTension.has(cx.id)
         const sel = p.seleccion?.tipo === 'conexion' && p.seleccion.id === cx.id

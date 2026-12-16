@@ -16,6 +16,7 @@ import {
   conectar,
   esquemaVacio,
   moverElemento,
+  nombreFichero,
   partesAdicionales,
   renombrarComponente,
   type Plantilla,
@@ -198,9 +199,16 @@ export default function App() {
     const url = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 2)], { type: 'application/json' }))
     const a = document.createElement('a')
     a.href = url
-    a.download = `${esquema.meta.titulo.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'esquema'}.esq.json`
+    a.download = `${nombreFichero(esquema.meta.titulo)}.esq.json`
+    // El enlace tiene que estar en el documento y la URL viva hasta que empiece la descarga;
+    // si no, algunos navegadores pierden el nombre y guardan el fichero como "download".
+    a.style.display = 'none'
+    document.body.appendChild(a)
     a.click()
-    URL.revokeObjectURL(url)
+    setTimeout(() => {
+      a.remove()
+      URL.revokeObjectURL(url)
+    }, 1000)
   }
 
   function cambiarModo(m: Modo) {
