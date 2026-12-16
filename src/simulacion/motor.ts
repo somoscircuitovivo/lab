@@ -81,7 +81,7 @@ const nodo = (el: string, borne: string) => `${el}:${borne}`
 const FASES = ['L1', 'L2', 'L3'] as const
 
 /** Pares de bornes que conducen dentro de un elemento, según el estado. */
-function paresConductores(esq: Esquema, el: Elemento, tipo: string, ent: Entradas, accionados: ReadonlySet<string>): [string, string][] {
+export function paresConductores(esq: Esquema, el: Elemento, tipo: string, ent: Entradas, accionados: ReadonlySet<string>): [string, string][] {
   const b = bornesDeElemento(esq, el)
   const c = el.componente
   const pares = (): [string, string][] => {

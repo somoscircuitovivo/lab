@@ -1,56 +1,310 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import marchaParo from '../ejemplos/marcha-paro.esq.json?raw'
-import { leerEsquema, type Esquema } from './modelo/esquema'
+import {
+  PLANTILLAS,
+  anadirParte,
+  borrarConexion,
+  borrarElemento,
+  cambiarParametro,
+  colocarPlantilla,
+  conectar,
+  esquemaVacio,
+  moverElemento,
+  partesAdicionales,
+  renombrarComponente,
+  type Plantilla,
+} from './editor/acciones'
+import { Lienzo, type Modo, type Seleccion } from './editor/Lienzo'
+import { leerEsquema, type Esquema, type Parte } from './modelo/esquema'
+import { ENTRADAS_INICIALES, MEMORIA_INICIAL, simular, type Entradas } from './simulacion/motor'
+
+const EJEMPLOS: Record<string, string> = { 'Marcha-paro': marchaParo }
+const CLAVE_GUARDADO = 'circuitovivo-lab:esquema'
+
+type Pendiente = { tipo: 'plantilla'; plantilla: Plantilla } | { tipo: 'parte'; componente: string; parte: Parte; nombre: string }
+
+function cargarInicial(): Esquema {
+  try {
+    const t = localStorage.getItem(CLAVE_GUARDADO)
+    if (t) return leerEsquema(t)
+  } catch {
+    /* si el guardado está dañado, se abre el ejemplo */
+  }
+  return leerEsquema(marchaParo)
+}
+
+function alternar(s: ReadonlySet<string>, id: string, valor?: boolean): Set<string> {
+  const n = new Set(s)
+  if (valor ?? !n.has(id)) n.add(id)
+  else n.delete(id)
+  return n
+}
 
 export default function App() {
-  const [esquema, setEsquema] = useState<Esquema>(() => leerEsquema(marchaParo))
+  const [esquema, setEsquema] = useState<Esquema>(cargarInicial)
+  const [hoja, setHoja] = useState('mando')
+  const [modo, setModo] = useState<Modo>('editar')
+  const [entradas, setEntradas] = useState<Entradas>(ENTRADAS_INICIALES)
+  const [seleccion, setSeleccion] = useState<Seleccion | null>(null)
+  const [pendiente, setPendiente] = useState<Pendiente | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [t, setT] = useState(0)
+  const memoria = useRef(MEMORIA_INICIAL)
+  const inicio = useRef(performance.now())
+
+  useEffect(() => {
+    localStorage.setItem(CLAVE_GUARDADO, JSON.stringify(esquema))
+  }, [esquema])
+
+  // Reloj de simulación (para temporizadores)
+  useEffect(() => {
+    if (modo !== 'simular') return
+    inicio.current = performance.now()
+    memoria.current = MEMORIA_INICIAL
+    setT(0)
+    const h = setInterval(() => setT((performance.now() - inicio.current) / 1000), 100)
+    return () => clearInterval(h)
+  }, [modo])
+
+  const resultado = useMemo(() => {
+    const r = simular(esquema, modo === 'simular' ? entradas : ENTRADAS_INICIALES, modo === 'simular' ? memoria.current : MEMORIA_INICIAL, t)
+    if (modo === 'simular') memoria.current = r.memoria
+    return r
+  }, [esquema, entradas, modo, t])
+
+  // Teclado: Supr borra la selección
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (modo !== 'editar' || !seleccion) return
+      if ((e.target as HTMLElement).tagName === 'INPUT') return
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        setEsquema((s) => (seleccion.tipo === 'elemento' ? borrarElemento(s, seleccion.id) : borrarConexion(s, seleccion.id)))
+        setSeleccion(null)
+      }
+      if (e.key === 'Escape') setPendiente(null)
+    }
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  }, [modo, seleccion])
+
+  const tipoHoja = esquema.hojas.find((h) => h.id === hoja)?.tipo ?? 'mando'
+  const elementoSel = seleccion?.tipo === 'elemento' ? esquema.elementos.find((e) => e.id === seleccion.id) : undefined
+  const compSel = elementoSel && esquema.componentes.find((c) => c.id === elementoSel.componente)
 
   async function abrir(ev: React.ChangeEvent<HTMLInputElement>) {
     const fichero = ev.target.files?.[0]
+    ev.target.value = ''
     if (!fichero) return
     try {
       setEsquema(leerEsquema(await fichero.text()))
       setError(null)
+      setSeleccion(null)
     } catch (e) {
       setError((e as Error).message)
     }
   }
 
+  function guardar() {
+    const datos = { ...esquema, meta: { ...esquema.meta, modificado: new Date().toISOString() } }
+    const url = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 2)], { type: 'application/json' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${esquema.meta.titulo.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'esquema'}.esq.json`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  function cambiarModo(m: Modo) {
+    setModo(m)
+    setEntradas(ENTRADAS_INICIALES)
+    setPendiente(null)
+    setSeleccion(null)
+  }
+
+  const excitados = esquema.componentes.filter((c) => resultado.accionados.has(c.id) || resultado.memoria.excitados.has(c.id))
+
   return (
-    <>
+    <div className="app">
       <header>
         <h1>Circuito Vivo Lab</h1>
-        <label>
-          Abrir esquema… <input type="file" accept=".json,.esq.json" onChange={abrir} />
-        </label>
-      </header>
-      <main>
-        <p className="aviso">Versión en construcción. El editor y la simulación llegan en los próximos días.</p>
-        {error && <p className="error">{error}</p>}
-        <h2>{esquema.meta.titulo}</h2>
-        {esquema.meta.descripcion && <p>{esquema.meta.descripcion}</p>}
-        <table>
-          <thead>
-            <tr><th>Referencia</th><th>Tipo</th><th>Partes dibujadas</th></tr>
-          </thead>
-          <tbody>
-            {esquema.componentes.map((c) => (
-              <tr key={c.id}>
-                <td>{c.etiqueta ?? c.id}</td>
-                <td>{c.tipo.replaceAll('_', ' ')}</td>
-                <td>
-                  {esquema.elementos
-                    .filter((e) => e.componente === c.id)
-                    .map((e) => `${e.parte.replaceAll('_', ' ')} (${e.hoja})`)
-                    .join(', ')}
-                </td>
-              </tr>
+        <input className="titulo" value={esquema.meta.titulo} onChange={(e) => setEsquema({ ...esquema, meta: { ...esquema.meta, titulo: e.target.value } })} aria-label="Título del esquema" />
+        <div className="acciones">
+          <button onClick={() => confirm('¿Empezar un esquema nuevo? Se perderá el actual si no lo has guardado.') && setEsquema(esquemaVacio())}>Nuevo</button>
+          <label className="boton">
+            Abrir
+            <input type="file" accept=".json,.esq.json" onChange={abrir} hidden />
+          </label>
+          <button onClick={guardar}>Guardar</button>
+          <select value="" onChange={(e) => e.target.value && setEsquema(leerEsquema(EJEMPLOS[e.target.value]))} aria-label="Ejemplos">
+            <option value="">Ejemplos…</option>
+            {Object.keys(EJEMPLOS).map((k) => (
+              <option key={k}>{k}</option>
             ))}
-          </tbody>
-        </table>
-      </main>
-    </>
+          </select>
+        </div>
+        <div className="modo">
+          <button className={modo === 'editar' ? 'activo' : ''} onClick={() => cambiarModo('editar')}>
+            ✎ Editar
+          </button>
+          <button className={modo === 'simular' ? 'activo' : ''} onClick={() => cambiarModo('simular')}>
+            ▶ Simular
+          </button>
+        </div>
+      </header>
+
+      <nav className="hojas">
+        {esquema.hojas.map((h) => (
+          <button key={h.id} className={h.id === hoja ? 'activo' : ''} onClick={() => setHoja(h.id)}>
+            {h.nombre}
+          </button>
+        ))}
+      </nav>
+
+      {error && (
+        <p className="error" onClick={() => setError(null)}>
+          {error}
+        </p>
+      )}
+
+      <div className="cuerpo">
+        <aside>
+          {modo === 'editar' ? (
+            <>
+              <h3>Piezas nuevas</h3>
+              <div className="paleta">
+                {PLANTILLAS.filter((p) => p.hoja === tipoHoja).map((p) => (
+                  <button key={p.nombre} className={pendiente?.tipo === 'plantilla' && pendiente.plantilla === p ? 'activo' : ''} onClick={() => setPendiente({ tipo: 'plantilla', plantilla: { ...p, hoja: hoja as 'mando' } })}>
+                    {p.nombre}
+                  </button>
+                ))}
+              </div>
+              <h3>Partes de aparatos existentes</h3>
+              <div className="paleta">
+                {esquema.componentes.flatMap((c) =>
+                  partesAdicionales(c).map((pa) => (
+                    <button
+                      key={c.id + pa.parte}
+                      className={pendiente?.tipo === 'parte' && pendiente.componente === c.id && pendiente.parte === pa.parte ? 'activo' : ''}
+                      onClick={() => setPendiente({ tipo: 'parte', componente: c.id, parte: pa.parte, nombre: pa.nombre })}
+                    >
+                      {c.etiqueta ?? c.id}: {pa.nombre}
+                    </button>
+                  )),
+                )}
+              </div>
+              {pendiente && <p className="ayuda">Haz clic en la rejilla para colocar la pieza. Esc para cancelar.</p>}
+              {!pendiente && <p className="ayuda">Arrastra para mover. Clic en un borne y luego en otro para cablear. Supr para borrar lo seleccionado.</p>}
+
+              {compSel && elementoSel && (
+                <div className="propiedades">
+                  <h3>Propiedades</h3>
+                  <label>
+                    Referencia
+                    <input value={compSel.etiqueta ?? ''} onChange={(e) => setEsquema(renombrarComponente(esquema, compSel.id, e.target.value))} />
+                  </label>
+                  <label>
+                    Descripción
+                    <input value={compSel.descripcion ?? ''} onChange={(e) => setEsquema({ ...esquema, componentes: esquema.componentes.map((c) => (c.id === compSel.id ? { ...c, descripcion: e.target.value } : c)) })} />
+                  </label>
+                  {compSel.tipo === 'temporizador_conexion' && (
+                    <label>
+                      Tiempo (s)
+                      <input type="number" min={0} step={0.5} value={Number(compSel.parametros?.tiempo ?? 0)} onChange={(e) => setEsquema(cambiarParametro(esquema, compSel.id, 'tiempo', Number(e.target.value)))} />
+                    </label>
+                  )}
+                  {compSel.tipo === 'piloto' && (
+                    <label>
+                      Color
+                      <select value={String(compSel.parametros?.color ?? 'verde')} onChange={(e) => setEsquema(cambiarParametro(esquema, compSel.id, 'color', e.target.value))}>
+                        {['verde', 'rojo', 'amarillo', 'blanco', 'azul'].map((c) => (
+                          <option key={c}>{c}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  <button
+                    onClick={() => {
+                      setEsquema(borrarElemento(esquema, elementoSel.id))
+                      setSeleccion(null)
+                    }}
+                  >
+                    Borrar
+                  </button>
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <h3>Simulación</h3>
+              <p className="ayuda">Mantén pulsados los pulsadores con el ratón o el dedo. Clic en interruptores, magnetotérmicos y relés térmicos para cambiarlos.</p>
+              <button onClick={() => cambiarModo('simular')}>↺ Reiniciar</button>
+              {resultado.cortocircuitos.map((c, i) => (
+                <p key={i} className="error">
+                  ⚡ {c.descripcion} en {esquema.hojas.find((h) => h.id === c.hoja)?.nombre ?? c.hoja}.
+                </p>
+              ))}
+              {resultado.oscila && <p className="error">El circuito no se estabiliza: un contactor se activa y se desactiva sin parar.</p>}
+              <h3>Estado</h3>
+              <ul className="estado">
+                {excitados.length === 0 && <li>Ninguna bobina excitada</li>}
+                {excitados.map((c) => (
+                  <li key={c.id}>
+                    {c.etiqueta ?? c.id}: {resultado.accionados.has(c.id) ? 'contactos accionados' : 'bobina excitada, esperando tiempo'}
+                  </li>
+                ))}
+                {[...resultado.motores].map(([id, m]) => (
+                  <li key={id}>
+                    {esquema.componentes.find((c) => c.id === id)?.etiqueta ?? id}: {m.gira ? `gira ${m.sentido === 1 ? 'a derechas' : 'a izquierdas'}` : m.sinFase.length < 3 ? `parado, sin fase en ${m.sinFase.join(', ')}` : 'parado'}
+                  </li>
+                ))}
+                {[...entradas.termicosDisparados].map((id) => (
+                  <li key={id}>{id}: relé térmico disparado</li>
+                ))}
+                {[...entradas.magnetotermicosAbiertos].map((id) => (
+                  <li key={id}>{id}: magnetotérmico abierto</li>
+                ))}
+              </ul>
+            </>
+          )}
+        </aside>
+
+        <main className="zona-lienzo">
+          <Lienzo
+            esquema={esquema}
+            hoja={hoja}
+            modo={modo}
+            entradas={entradas}
+            resultado={resultado}
+            seleccion={seleccion}
+            colocando={!!pendiente}
+            onColocar={(x, y) => {
+              if (!pendiente) return
+              const r = pendiente.tipo === 'plantilla' ? colocarPlantilla(esquema, pendiente.plantilla, x, y) : anadirParte(esquema, pendiente.componente, pendiente.parte, hoja, x, y)
+              setEsquema(r.esquema)
+              setSeleccion({ tipo: 'elemento', id: r.elemento })
+              setPendiente(null)
+            }}
+            onMover={(id, x, y) => setEsquema((s) => moverElemento(s, id, x, y))}
+            onConectar={(a, b) => setEsquema((s) => conectar(s, hoja, a, b))}
+            onSeleccionar={setSeleccion}
+            onPulsar={(id, ap) => setEntradas((e) => ({ ...e, pulsados: alternar(e.pulsados, id, ap) }))}
+            onConmutar={(id) => {
+              const tipo = esquema.componentes.find((c) => c.id === id)?.tipo
+              setEntradas((e) =>
+                tipo === 'interruptor'
+                  ? { ...e, interruptoresCerrados: alternar(e.interruptoresCerrados, id) }
+                  : tipo === 'magnetotermico'
+                    ? { ...e, magnetotermicosAbiertos: alternar(e.magnetotermicosAbiertos, id) }
+                    : { ...e, termicosDisparados: alternar(e.termicosDisparados, id) },
+              )
+            }}
+          />
+        </main>
+      </div>
+      <footer>
+        Software libre GPL-3.0 · Símbolos CC-BY-SA 4.0 · <a href="https://github.com/somoscircuitovivo/lab">Código fuente</a>
+      </footer>
+    </div>
   )
 }

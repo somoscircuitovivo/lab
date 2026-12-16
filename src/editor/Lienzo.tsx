@@ -1,0 +1,219 @@
+// Lienzo SVG de una hoja: dibuja, coloca, mueve, cablea y deja pulsar en simulación.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import { useEffect, useRef, useState } from 'react'
+import { bornesDeElemento, type Esquema } from '../modelo/esquema'
+import { CELDA, cajaRelativa, posicionBorne, posicionesBornes } from '../simbolos/geometria'
+import { Simbolo } from '../simbolos/Simbolo'
+import { paresConductores, type Entradas, type Resultado } from '../simulacion/motor'
+
+export type Modo = 'editar' | 'simular'
+
+export interface Seleccion {
+  tipo: 'elemento' | 'conexion'
+  id: string
+}
+
+interface Props {
+  esquema: Esquema
+  hoja: string
+  modo: Modo
+  entradas: Entradas
+  resultado: Resultado
+  seleccion: Seleccion | null
+  /** Hay una pieza esperando a colocarse con un clic. */
+  colocando: boolean
+  onColocar: (x: number, y: number) => void
+  onMover: (id: string, x: number, y: number) => void
+  onConectar: (a: { elemento: string; borne: string }, b: { elemento: string; borne: string }) => void
+  onSeleccionar: (s: Seleccion | null) => void
+  onPulsar: (componente: string, apretado: boolean) => void
+  onConmutar: (componente: string) => void
+}
+
+const COLORES_PILOTO: Record<string, string> = { verde: '#2a9d8f', rojo: '#e63946', amarillo: '#f4c430', blanco: '#f1f1f1', azul: '#3a86ff' }
+
+function trazado(a: [number, number], b: [number, number], puntos?: [number, number][]): string {
+  const pts: [number, number][] = [a]
+  if (puntos?.length) pts.push(...puntos)
+  else if (a[0] !== b[0] && a[1] !== b[1]) {
+    const medio = Math.round((a[1] + b[1]) / 2)
+    pts.push([a[0], medio], [b[0], medio])
+  }
+  pts.push(b)
+  return 'M' + pts.map(([x, y]) => `${x * CELDA} ${y * CELDA}`).join(' L')
+}
+
+export function Lienzo(p: Props) {
+  const svg = useRef<SVGSVGElement>(null)
+  const [arrastre, setArrastre] = useState<{ id: string; dx: number; dy: number; x: number; y: number } | null>(null)
+  const [cableDesde, setCableDesde] = useState<{ elemento: string; borne: string } | null>(null)
+  const [raton, setRaton] = useState<[number, number] | null>(null)
+
+  const elementos = p.esquema.elementos.filter((e) => e.hoja === p.hoja)
+  const conexiones = p.esquema.conexiones.filter((c) => c.hoja === p.hoja)
+  const comps = new Map(p.esquema.componentes.map((c) => [c.id, c]))
+
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setCableDesde(null)
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [])
+  useEffect(() => setCableDesde(null), [p.modo, p.hoja])
+
+  const celdaDe = (ev: { clientX: number; clientY: number }): [number, number] => {
+    const r = svg.current!.getBoundingClientRect()
+    return [(ev.clientX - r.left) / CELDA, (ev.clientY - r.top) / CELDA]
+  }
+
+  const maxX = Math.max(40, ...elementos.map((e) => e.x + 10))
+  const maxY = Math.max(32, ...elementos.map((e) => e.y + 10))
+
+  return (
+    <svg
+      ref={svg}
+      className={`lienzo modo-${p.modo}${p.colocando ? ' colocando' : ''}`}
+      width={maxX * CELDA}
+      height={maxY * CELDA}
+      onPointerMove={(ev) => {
+        const [x, y] = celdaDe(ev)
+        setRaton([x, y])
+        if (arrastre) setArrastre({ ...arrastre, x: Math.round(x - arrastre.dx), y: Math.round(y - arrastre.dy) })
+      }}
+      onPointerUp={() => {
+        if (arrastre) {
+          p.onMover(arrastre.id, arrastre.x, arrastre.y)
+          setArrastre(null)
+        }
+      }}
+      onPointerDown={(ev) => {
+        if (ev.target !== svg.current && !(ev.target as Element).classList.contains('rejilla')) return
+        const [x, y] = celdaDe(ev)
+        if (p.colocando) p.onColocar(Math.round(x), Math.round(y))
+        else {
+          p.onSeleccionar(null)
+          setCableDesde(null)
+        }
+      }}
+    >
+      <defs>
+        <pattern id="rejilla" width={CELDA} height={CELDA} patternUnits="userSpaceOnUse">
+          <circle cx={0} cy={0} r={1} fill="#c8cdd6" />
+        </pattern>
+        <marker id="flecha" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
+        </marker>
+      </defs>
+      {p.modo === 'editar' && <rect className="rejilla" width="100%" height="100%" fill="url(#rejilla)" />}
+
+      {conexiones.map((cx) => {
+        const ea = elementos.find((e) => e.id === cx.desde.elemento)
+        const eb = elementos.find((e) => e.id === cx.hasta.elemento)
+        if (!ea || !eb) return null
+        const mover = (e: typeof ea) => (arrastre?.id === e.id ? { ...e, x: arrastre.x, y: arrastre.y } : e)
+        const a = posicionBorne(p.esquema, mover(ea), cx.desde.borne)
+        const b = posicionBorne(p.esquema, mover(eb), cx.hasta.borne)
+        if (!a || !b) return null
+        const d = trazado(a, b, arrastre ? undefined : cx.puntos)
+        const tension = p.modo === 'simular' && p.resultado.conexionesConTension.has(cx.id)
+        const sel = p.seleccion?.tipo === 'conexion' && p.seleccion.id === cx.id
+        return (
+          <g key={cx.id}>
+            <path d={d} className={`cable${tension ? ' tension' : ''}${sel ? ' seleccionado' : ''}`} />
+            {p.modo === 'editar' && (
+              <path
+                d={d}
+                className="cable-zona"
+                onPointerDown={(ev) => {
+                  ev.stopPropagation()
+                  p.onSeleccionar({ tipo: 'conexion', id: cx.id })
+                }}
+              />
+            )}
+          </g>
+        )
+      })}
+
+      {elementos.map((el0) => {
+        const el = arrastre?.id === el0.id ? { ...el0, x: arrastre.x, y: arrastre.y } : el0
+        const comp = comps.get(el.componente)
+        if (!comp) return null
+        const bornes = bornesDeElemento(p.esquema, el)
+        const conduce = paresConductores(p.esquema, el, comp.tipo, p.entradas, p.resultado.accionados).length > 0
+        const caja = cajaRelativa(el.parte)
+        const sel = p.seleccion?.tipo === 'elemento' && p.seleccion.id === el.id
+        const accionable = ['pulsador_na', 'pulsador_nc', 'interruptor', 'magnetotermico', 'rele_termico'].includes(comp.tipo) && el.parte !== 'contacto_principal'
+        const motor = p.resultado.motores.get(comp.id)
+        return (
+          <g key={el.id} transform={`translate(${el.x * CELDA} ${el.y * CELDA})`} className={`elemento${sel ? ' seleccionado' : ''}${p.modo === 'simular' && accionable ? ' accionable' : ''}`}>
+            <rect
+              className="caja"
+              x={caja.x * CELDA}
+              y={caja.y * CELDA}
+              width={caja.ancho * CELDA}
+              height={caja.alto * CELDA}
+              onPointerDown={(ev) => {
+                ev.stopPropagation()
+                if (p.modo === 'editar') {
+                  const [x, y] = celdaDe(ev)
+                  p.onSeleccionar({ tipo: 'elemento', id: el.id })
+                  setArrastre({ id: el.id, dx: x - el.x, dy: y - el.y, x: el.x, y: el.y })
+                } else if (comp.tipo === 'pulsador_na' || comp.tipo === 'pulsador_nc') {
+                  ;(ev.target as Element).setPointerCapture(ev.pointerId)
+                  p.onPulsar(comp.id, true)
+                } else if (accionable) p.onConmutar(comp.id)
+              }}
+              onPointerUp={() => {
+                if (p.modo === 'simular' && (comp.tipo === 'pulsador_na' || comp.tipo === 'pulsador_nc')) p.onPulsar(comp.id, false)
+              }}
+            >
+              <title>{comp.descripcion ? `${comp.etiqueta ?? comp.id}: ${comp.descripcion}` : (comp.etiqueta ?? comp.id)}</title>
+            </rect>
+            <g className="trazo" pointerEvents="none">
+              <Simbolo
+                tipo={comp.tipo}
+                parte={el.parte}
+                etiqueta={comp.etiqueta ?? comp.id}
+                bornes={bornes}
+                cerrado={conduce}
+                excitado={p.resultado.cargasExcitadas.has(el.id)}
+                gira={motor?.gira ? motor.sentido : 0}
+                color={COLORES_PILOTO[String(comp.parametros?.color ?? 'verde')]}
+              />
+            </g>
+            {p.modo === 'editar' &&
+              posicionesBornes(el.parte, bornes.length).map(([bx, by], i) => {
+                const activo = cableDesde?.elemento === el.id && cableDesde.borne === bornes[i]
+                return (
+                  <circle
+                    key={bornes[i]}
+                    cx={bx * CELDA}
+                    cy={by * CELDA}
+                    r={5}
+                    className={`borne-punto${activo ? ' activo' : ''}`}
+                    onPointerDown={(ev) => {
+                      ev.stopPropagation()
+                      const b = { elemento: el.id, borne: bornes[i] }
+                      if (!cableDesde) setCableDesde(b)
+                      else {
+                        p.onConectar(cableDesde, b)
+                        setCableDesde(null)
+                      }
+                    }}
+                  >
+                    <title>Borne {bornes[i]}: haz clic para cablear</title>
+                  </circle>
+                )
+              })}
+          </g>
+        )
+      })}
+
+      {cableDesde && raton && (() => {
+        const el = elementos.find((e) => e.id === cableDesde.elemento)
+        const a = el && posicionBorne(p.esquema, el, cableDesde.borne)
+        return a ? <path d={trazado(a, [Math.round(raton[0]), Math.round(raton[1])])} className="cable provisional" /> : null
+      })()}
+    </svg>
+  )
+}
