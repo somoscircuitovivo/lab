@@ -93,6 +93,7 @@ function Leyenda() {
 export default function App() {
   const [esquema, setEsquema] = useState<Esquema>(cargarInicial)
   const [hoja, setHoja] = useState('mando')
+  const [vista, setVista] = useState<'multifilar' | 'unifilar'>('multifilar')
   const [modo, setModo] = useState<Modo>('editar')
   const [entradas, setEntradas] = useState<Entradas>(ENTRADAS_INICIALES)
   const [seleccion, setSeleccion] = useState<Seleccion | null>(null)
@@ -138,6 +139,8 @@ export default function App() {
   }, [modo, seleccion])
 
   const tipoHoja = esquema.hojas.find((h) => h.id === hoja)?.tipo ?? 'mando'
+  // La vista unifilar es solo para ver la potencia; al colocar una pieza se vuelve a multifilar.
+  const unifilar = vista === 'unifilar' && tipoHoja === 'potencia' && !pendiente
   const elementoSel = seleccion?.tipo === 'elemento' ? esquema.elementos.find((e) => e.id === seleccion.id) : undefined
   const compSel = elementoSel && esquema.componentes.find((c) => c.id === elementoSel.componente)
 
@@ -216,6 +219,17 @@ export default function App() {
             {h.nombre}
           </button>
         ))}
+        {tipoHoja === 'potencia' && (
+          <div className="vista" role="group" aria-label="Forma de dibujar la potencia">
+            {unifilar && <span className="nota-vista">Solo lectura: vuelve a multifilar para editar.</span>}
+            <button className={!unifilar ? 'activo' : ''} onClick={() => setVista('multifilar')} title="Un cable por conductor: L1, L2, L3, N y PE">
+              Multifilar
+            </button>
+            <button className={unifilar ? 'activo' : ''} onClick={() => setVista('unifilar')} title="Una sola línea por grupo de conductores, con un trazo por conductor">
+              Unifilar
+            </button>
+          </div>
+        )}
       </nav>
 
       {error && (
@@ -400,6 +414,7 @@ export default function App() {
             resultado={resultado}
             seleccion={seleccion}
             colocando={!!pendiente}
+            unifilar={unifilar}
             onColocar={(x, y) => {
               if (!pendiente) return
               const r = pendiente.tipo === 'plantilla' ? colocarPlantilla(esquema, pendiente.plantilla, x, y) : anadirParte(esquema, pendiente.componente, pendiente.parte, hoja, x, y)

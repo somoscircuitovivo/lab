@@ -3,7 +3,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { bornesDeElemento, esMagnetotermico, type Esquema } from '../modelo/esquema'
-import { CELDA, cajaRelativa, posicionBorne, posicionesBornes } from '../simbolos/geometria'
+import { CELDA, cajaRelativa, posicionBorne, posicionesBornes, posicionUnifilar } from '../simbolos/geometria'
 import { Simbolo } from '../simbolos/Simbolo'
 import { COLOR_CONDUCTOR, identificarConductores } from '../simulacion/conductores'
 import { paresConductores, type Entradas, type Resultado } from '../simulacion/motor'
@@ -30,11 +30,13 @@ interface Props {
   onSeleccionar: (s: Seleccion | null) => void
   onPulsar: (componente: string, apretado: boolean) => void
   onConmutar: (componente: string) => void
+  /** Vista unifilar de la potencia: cada grupo de cables entre dos aparatos se dibuja como una sola línea. Solo lectura. */
+  unifilar?: boolean
 }
 
 const COLORES_PILOTO: Record<string, string> = { verde: '#2a9d8f', rojo: '#e63946', amarillo: '#f4c430', blanco: '#f1f1f1', azul: '#3a86ff' }
 
-function trazado(a: [number, number], b: [number, number], puntos?: [number, number][]): string {
+function recorrido(a: [number, number], b: [number, number], puntos?: [number, number][]): [number, number][] {
   const pts: [number, number][] = [a]
   if (puntos?.length) pts.push(...puntos)
   else if (a[0] !== b[0] && a[1] !== b[1]) {
@@ -42,7 +44,38 @@ function trazado(a: [number, number], b: [number, number], puntos?: [number, num
     pts.push([a[0], medio], [b[0], medio])
   }
   pts.push(b)
-  return 'M' + pts.map(([x, y]) => `${x * CELDA} ${y * CELDA}`).join(' L')
+  return pts
+}
+
+function trazado(a: [number, number], b: [number, number], puntos?: [number, number][]): string {
+  return 'M' + recorrido(a, b, puntos).map(([x, y]) => `${x * CELDA} ${y * CELDA}`).join(' L')
+}
+
+/** Trazos oblicuos que indican cuántos conductores lleva una línea unifilar (uno por conductor). */
+function marcasConductores(pts: [number, number][], n: number): string {
+  let mejor = 0
+  let largo = -1
+  for (let i = 0; i < pts.length - 1; i++) {
+    const l = Math.abs(pts[i + 1][0] - pts[i][0]) + Math.abs(pts[i + 1][1] - pts[i][1])
+    if (l > largo) {
+      largo = l
+      mejor = i
+    }
+  }
+  const [x1, y1] = pts[mejor]
+  const [x2, y2] = pts[mejor + 1]
+  const cx = ((x1 + x2) / 2) * CELDA
+  const cy = ((y1 + y2) / 2) * CELDA
+  const vertical = x1 === x2
+  const paso = 5
+  let d = ''
+  for (let i = 0; i < n; i++) {
+    const o = (i - (n - 1) / 2) * paso
+    // Cada trazo cruza la línea en diagonal.
+    if (vertical) d += `M${cx - 6} ${cy + o + 4} L${cx + 6} ${cy + o - 4} `
+    else d += `M${cx + o - 4} ${cy + 6} L${cx + o + 4} ${cy - 6} `
+  }
+  return d
 }
 
 export function Lienzo(p: Props) {
@@ -55,6 +88,36 @@ export function Lienzo(p: Props) {
   const elementos = p.esquema.elementos.filter((e) => e.hoja === p.hoja)
   const conexiones = p.esquema.conexiones.filter((c) => c.hoja === p.hoja)
   const comps = new Map(p.esquema.componentes.map((c) => [c.id, c]))
+  const editable = p.modo === 'editar' && !p.unifilar
+
+  // En unifilar, los cables entre los mismos dos puntos de dos aparatos forman un solo haz.
+  const haces = (() => {
+    if (!p.unifilar) return []
+    const grupos = new Map<string, { a: [number, number]; b: [number, number]; ids: string[]; puntos?: [number, number][] }>()
+    for (const cx of conexiones) {
+      const ea = elementos.find((e) => e.id === cx.desde.elemento)
+      const eb = elementos.find((e) => e.id === cx.hasta.elemento)
+      if (!ea || !eb) continue
+      const a = posicionUnifilar(p.esquema, ea, cx.desde.borne)
+      const b = posicionUnifilar(p.esquema, eb, cx.hasta.borne)
+      // Un puente entre bornes de la misma fila (p. ej. el punto de estrella) no se dibuja en unifilar.
+      if (!a || !b || (ea.id === eb.id && a.join() === b.join())) continue
+      const ka = `${ea.id}@${a.join(',')}`
+      const kb = `${eb.id}@${b.join(',')}`
+      const clave = ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`
+      // El recorrido dibujado a mano se conserva si el cable sale y llega justo a la columna del haz.
+      const pa = posicionBorne(p.esquema, ea, cx.desde.borne)
+      const pb = posicionBorne(p.esquema, eb, cx.hasta.borne)
+      const propio = cx.puntos?.length && pa?.join() === a.join() && pb?.join() === b.join() ? cx.puntos : undefined
+      const puntos = propio && !(ka < kb) ? [...propio].reverse() : propio
+      const g = grupos.get(clave)
+      if (g) {
+        g.ids.push(cx.id)
+        g.puntos ??= puntos
+      } else grupos.set(clave, ka < kb ? { a, b, ids: [cx.id], puntos } : { a: b, b: a, ids: [cx.id], puntos })
+    }
+    return [...grupos.entries()].map(([clave, g]) => ({ clave, ...g }))
+  })()
 
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && setCableDesde(null)
@@ -89,6 +152,7 @@ export function Lienzo(p: Props) {
         }
       }}
       onPointerDown={(ev) => {
+        if (p.unifilar) return
         if (ev.target !== svg.current && !(ev.target as Element).classList.contains('rejilla')) return
         const [x, y] = celdaDe(ev)
         if (p.colocando) p.onColocar(Math.round(x), Math.round(y))
@@ -106,9 +170,25 @@ export function Lienzo(p: Props) {
           <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
         </marker>
       </defs>
-      {p.modo === 'editar' && <rect className="rejilla" width="100%" height="100%" fill="url(#rejilla)" />}
+      {editable && <rect className="rejilla" width="100%" height="100%" fill="url(#rejilla)" />}
 
-      {conexiones.map((cx) => {
+      {haces.map((h) => {
+        const pts = recorrido(h.a, h.b, h.puntos)
+        const d = trazado(h.a, h.b, h.puntos)
+        const tension = p.modo === 'simular' && h.ids.some((id) => p.resultado.conexionesConTension.has(id))
+        const tipos = new Set(h.ids.map((id) => conductores.get(id) ?? null))
+        const unico = tipos.size === 1 ? [...tipos][0] : null
+        return (
+          <g key={h.clave}>
+            {tension && <path d={d} className="cable-halo" />}
+            <path d={d} stroke={unico ? COLOR_CONDUCTOR[unico] : undefined} className="cable haz" />
+            {unico === 'PE' && <path d={d} className="cable-pe-franja" />}
+            {h.ids.length > 1 && <path d={marcasConductores(pts, h.ids.length)} className="marcas-haz" />}
+          </g>
+        )
+      })}
+
+      {!p.unifilar && conexiones.map((cx) => {
         const ea = elementos.find((e) => e.id === cx.desde.elemento)
         const eb = elementos.find((e) => e.id === cx.hasta.elemento)
         if (!ea || !eb) return null
@@ -129,7 +209,7 @@ export function Lienzo(p: Props) {
               className={`cable${conductor ? '' : ' sin-identificar'}${tension ? ' tension' : ''}${sel ? ' seleccionado' : ''}`}
             />
             {conductor === 'PE' && <path d={d} className="cable-pe-franja" />}
-            {p.modo === 'editar' && (
+            {editable && (
               <path
                 d={d}
                 className="cable-zona"
@@ -164,6 +244,7 @@ export function Lienzo(p: Props) {
               onPointerDown={(ev) => {
                 ev.stopPropagation()
                 if (p.modo === 'editar') {
+                  if (p.unifilar) return
                   const [x, y] = celdaDe(ev)
                   p.onSeleccionar({ tipo: 'elemento', id: el.id })
                   setArrastre({ id: el.id, dx: x - el.x, dy: y - el.y, x: el.x, y: el.y })
@@ -189,9 +270,10 @@ export function Lienzo(p: Props) {
                 gira={motor?.gira ? motor.sentido : 0}
                 conexion={motor?.conexion}
                 color={COLORES_PILOTO[String(comp.parametros?.color ?? 'verde')]}
+                unifilar={p.unifilar}
               />
             </g>
-            {p.modo === 'editar' &&
+            {editable &&
               posicionesBornes(el.parte, bornes.length).map(([bx, by], i) => {
                 const activo = cableDesde?.elemento === el.id && cableDesde.borne === bornes[i]
                 return (

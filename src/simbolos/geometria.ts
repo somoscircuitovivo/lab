@@ -74,3 +74,18 @@ export function posicionBorne(esq: Esquema, el: Elemento, borne: string): [numbe
   const [dx, dy] = posicionesBornes(el.parte, bornes.length)[i]
   return [el.x + dx, el.y + dy]
 }
+
+/** Partes que en unifilar se dibujan con una sola línea por fila de bornes. */
+export function esMultipolar(parte: Parte): boolean {
+  return parte === 'red' || parte === 'polos' || parte === 'contacto_principal' || parte === 'motor'
+}
+
+/**
+ * Punto (celdas absolutas) al que llega un cable en la vista unifilar: en los aparatos multipolares,
+ * todos los bornes de una misma fila se juntan en la columna del primer polo.
+ */
+export function posicionUnifilar(esq: Esquema, el: Elemento, borne: string): [number, number] | null {
+  const p = posicionBorne(esq, el, borne)
+  if (!p || !esMultipolar(el.parte)) return p
+  return [el.x, p[1]]
+}
