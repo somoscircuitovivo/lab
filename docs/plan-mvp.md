@@ -9,6 +9,12 @@ Objetivo: una versión funcional para probar en clase a final de la semana del 1
 | 3. Diagnóstico y entrega de prueba | vie 18 | Avisos explicados, guardar/abrir, offline, 3 ejemplos (marcha-paro, inversión de giro, estrella-triángulo) |
 | 4. Pruebas y ajustes | lun 21 – mar 22 | Correcciones tras las pruebas de Jaime, documentación final |
 
+## Estado (16-dic-2026)
+
+- Pasos 1, 2 y 3 hechos: editor, simulación, identidad de Circuito Vivo, diagnóstico explicado y los tres ejemplos.
+- Comprobado sin conexión: tras la primera visita, la app, las fuentes, el logo y los ejemplos funcionan sin red.
+- Queda el paso 4: pruebas de Jaime y ajustes.
+
 ## Alcance
 
 Dentro:
