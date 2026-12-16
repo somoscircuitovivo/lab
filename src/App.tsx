@@ -26,8 +26,8 @@ import { COLOR_CONDUCTOR, NOMBRE_CONDUCTOR, type Conductor } from './simulacion/
 import { useHistorial } from './editor/historial'
 import { Lienzo, type Modo, type Seleccion } from './editor/Lienzo'
 import { esAlimentacion, esMagnetotermico, leerEsquema, type Esquema, type Parte } from './modelo/esquema'
-import { ENTRADAS_INICIALES, MEMORIA_INICIAL, simular, type Entradas } from './simulacion/motor'
-import { aparatosDelCorto, explicarCortocircuito, explicarSimulacion, revisarEsquema } from './simulacion/diagnostico'
+import { ENTRADAS_INICIALES, MEMORIA_INICIAL, rearmar, simular, type Entradas } from './simulacion/motor'
+import { aparatosDelCorto, explicarCortocircuito, textoDisparo, explicarSimulacion, revisarEsquema } from './simulacion/diagnostico'
 
 const EJEMPLOS: Record<string, string> = { 'Marcha-paro': marchaParo, 'Inversión de giro': inversionGiro, 'Estrella-triángulo': estrellaTriangulo }
 const CLAVE_GUARDADO = 'circuitovivo-lab:esquema'
@@ -156,7 +156,8 @@ export default function App() {
   }, [modo])
 
   const resultado = useMemo(() => {
-    const r = simular(esquema, modo === 'simular' ? entradas : ENTRADAS_INICIALES, modo === 'simular' ? memoria.current : MEMORIA_INICIAL, t)
+    // Al simular, un cortocircuito hace saltar la protección de su camino; al editar solo se avisa.
+    const r = simular(esquema, modo === 'simular' ? entradas : ENTRADAS_INICIALES, modo === 'simular' ? memoria.current : MEMORIA_INICIAL, t, modo === 'simular')
     if (modo === 'simular') memoria.current = r.memoria
     return r
   }, [esquema, entradas, modo, t])
@@ -230,7 +231,7 @@ export default function App() {
   }
 
   const avisos = useMemo(() => revisarEsquema(esquema), [esquema])
-  const explicaciones = modo === 'simular' ? explicarSimulacion(esquema, entradas, resultado) : []
+  const explicaciones = modo === 'simular' ? explicarSimulacion(esquema, resultado.entradas, resultado) : []
   const excitados = esquema.componentes.filter((c) => resultado.accionados.has(c.id) || resultado.memoria.excitados.has(c.id))
 
   return (
@@ -482,6 +483,11 @@ export default function App() {
                 {[...entradas.magnetotermicosAbiertos].map((id) => (
                   <li key={id}>{id}: magnetotérmico abierto</li>
                 ))}
+                {[...(resultado.memoria.disparadas?.keys() ?? [])].map((id) => (
+                  <li key={`d-${id}`}>
+                    {esquema.componentes.find((c) => c.id === id)?.etiqueta ?? id}: {esMagnetotermico(esquema.componentes.find((c) => c.id === id)?.tipo) ? 'ha disparado por cortocircuito' : 'fundido por cortocircuito'}
+                  </li>
+                ))}
               </ul>
               {explicaciones.length > 0 && (
                 <>
@@ -530,6 +536,7 @@ export default function App() {
               <p key={i} className="error aviso-corto" role="alert">
                 ⚠ {conRefs(explicarCortocircuito(c.descripcion, esquema.hojas.find((h) => h.id === c.hoja)?.nombre ?? c.hoja))}{' '}
                 {aparatos ? <>El camino del cortocircuito está en rojo: pasa por {conRefs(aparatos)}. Busca ahí el cable mal puesto.</> : 'El cable del cortocircuito está marcado en rojo.'}
+                {c.disparo && <> {conRefs(textoDisparo(esquema, c.disparo))}</>}
                 {!dividido && c.hoja !== hoja && <button onClick={() => setHoja(c.hoja)}>Ver {esquema.hojas.find((h) => h.id === c.hoja)?.nombre ?? c.hoja}</button>}
               </p>
             )
@@ -582,6 +589,12 @@ export default function App() {
                       onSeleccionar={setSeleccion}
                       onPulsar={(id, ap) => setEntradas((e) => ({ ...e, pulsados: alternar(e.pulsados, id, ap) }))}
                       onConmutar={(id) => {
+                        // Una protección disparada se rearma con un clic (el magnetotérmico se cierra, el fusible se cambia).
+                        if (memoria.current.disparadas?.has(id)) {
+                          memoria.current = rearmar(memoria.current, id)
+                          setEntradas((e) => ({ ...e }))
+                          return
+                        }
                         const tipo = esquema.componentes.find((c) => c.id === id)?.tipo
                         setEntradas((e) =>
                           tipo === 'interruptor'

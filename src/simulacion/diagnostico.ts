@@ -123,7 +123,11 @@ function motivoAbierto(esq: Esquema, el: Elemento, par: [string, string], res: R
     case 'magnetotermico':
     case 'magnetotermico_2p':
     case 'magnetotermico_4p':
+      if (res.memoria.disparadas?.has(el.componente)) return `${r} ha disparado por un cortocircuito. Arregla el cableado y haz clic en ${r} para rearmarlo.`
       return `${r} está desconectado.`
+    case 'fusible':
+      if (res.memoria.disparadas?.has(el.componente)) return `${r} se ha fundido por un cortocircuito. Arregla el cableado y haz clic en ${r} para cambiarlo.`
+      return `${quien} está abierto.`
     case 'rele_termico':
       return el.parte === 'contacto_nc' ? `${quien} se ha abierto porque el relé térmico ha disparado.` : `${quien} solo se cierra cuando el relé térmico dispara.`
     case 'temporizador_conexion':
@@ -274,4 +278,13 @@ export function aparatosDelCorto(esq: Esquema, elementos: string[]): string {
   }
   if (refs.length <= 1) return refs.join('')
   return `${refs.slice(0, -1).join(', ')} y ${refs[refs.length - 1]}`
+}
+
+/** Qué ha hecho la protección que ha saltado por un cortocircuito, y cómo rearmarla. */
+export function textoDisparo(esq: Esquema, componente: string): string {
+  const c = esq.componentes.find((x) => x.id === componente)
+  const r = ref(c, componente)
+  return c?.tipo === 'fusible'
+    ? `Se ha fundido ${r}. Cuando arregles el cableado, haz clic en ${r} para cambiarlo.`
+    : `Ha disparado ${r}. Cuando arregles el cableado, haz clic en ${r} para rearmarlo.`
 }
