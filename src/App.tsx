@@ -127,7 +127,12 @@ export default function App() {
   return (
     <div className="app">
       <header>
-        <h1>Circuito Vivo Lab</h1>
+        <div className="marca">
+          <img src={`${import.meta.env.BASE_URL}marca/circuito-vivo-simbolo.svg`} alt="" />
+          <h1>
+            Circuito Vivo <span className="cv-resaltado">Lab</span>
+          </h1>
+        </div>
         <input className="titulo" value={esquema.meta.titulo} onChange={(e) => setEsquema({ ...esquema, meta: { ...esquema.meta, titulo: e.target.value } })} aria-label="Título del esquema" />
         <div className="acciones">
           <button onClick={() => confirm('¿Empezar un esquema nuevo? Se perderá el actual si no lo has guardado.') && setEsquema(esquemaVacio())}>Nuevo</button>
@@ -152,6 +157,7 @@ export default function App() {
           </button>
         </div>
       </header>
+      <div className="franja" />
 
       <nav className="hojas">
         {esquema.hojas.map((h) => (
@@ -303,7 +309,7 @@ export default function App() {
         </main>
       </div>
       <footer>
-        Software libre GPL-3.0 · Símbolos CC-BY-SA 4.0 · <a href="https://github.com/somoscircuitovivo/lab">Código fuente</a>
+        Software libre GPL-3.0 · Símbolos CC-BY-SA 4.0 · <a href="https://github.com/somoscircuitovivo/lab">Código fuente</a> · Logotipo y marca © Circuito Vivo
       </footer>
     </div>
   )

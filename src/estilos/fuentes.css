@@ -1,0 +1,18 @@
+/* Fuentes de la marca, servidas desde la propia app para que funcione sin conexión.
+   Inter (con eje óptico: en tamaños grandes se dibuja como Inter Display) y JetBrains Mono.
+   Ambas con licencia SIL Open Font License 1.1, vía @fontsource-variable.
+   Solo el subconjunto latino, que cubre el español. */
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/inter/files/inter-latin-opsz-normal.woff2') format('woff2-variations');
+}
+@font-face {
+  font-family: 'JetBrains Mono Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  src: url('@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2') format('woff2-variations');
+}

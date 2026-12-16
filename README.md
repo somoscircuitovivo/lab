@@ -33,5 +33,7 @@ npm run build
 
 - Código: [GPL-3.0-or-later](LICENSE).
 - Símbolos, ejemplos y documentación: [CC-BY-SA 4.0](simbolos/LICENSE-CC-BY-SA-4.0.txt).
+- Fuentes Inter y JetBrains Mono: [SIL Open Font License 1.1](https://openfontlicense.org), incluidas en la app para que funcione sin conexión.
+- Logotipo, nombre y colores de Circuito Vivo (`public/marca/`, `src/estilos/tokens-circuito-vivo.css`): identidad de marca de Circuito Vivo. No forman parte de la licencia CC-BY-SA de los símbolos; si haces una versión derivada, usa tu propia marca.
 
 Este proyecto no contiene código, gráficos, símbolos, textos ni ejemplos de otros programas de simulación.
