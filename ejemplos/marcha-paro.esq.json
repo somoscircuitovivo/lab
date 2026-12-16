@@ -1,6 +1,6 @@
 {
   "formato": "circuitovivo-esq",
-  "version": 1,
+  "version": 2,
   "meta": {
     "titulo": "Marcha-paro de un motor trifásico",
     "descripcion": "Arranque directo con pulsador de marcha S1, paro S0, realimentación de KM1, protección térmica F1 y piloto de funcionamiento H1.",

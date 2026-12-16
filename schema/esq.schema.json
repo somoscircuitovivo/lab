@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "properties": {
     "formato": { "const": "circuitovivo-esq" },
-    "version": { "const": 1 },
+    "version": { "enum": [1, 2], "description": "2 es la versión actual; la 1 se sigue leyendo" },
     "meta": {
       "type": "object",
       "required": ["titulo"],
@@ -116,7 +116,8 @@
         "rele_termico",
         "temporizador_conexion",
         "piloto",
-        "motor_trifasico"
+        "motor_trifasico",
+        "motor_trifasico_6"
       ]
     },
     "parte": {
