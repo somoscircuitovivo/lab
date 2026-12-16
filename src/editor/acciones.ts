@@ -22,8 +22,11 @@ export function esquemaVacio(titulo = 'Esquema nuevo'): Esquema {
 const PREFIJO: Record<TipoComponente, string> = {
   alimentacion_monofasica: 'ALM',
   red_trifasica: 'RED',
+  red_trifasica_n: 'RED',
   fusible: 'F',
   magnetotermico: 'Q',
+  magnetotermico_2p: 'Q',
+  magnetotermico_4p: 'Q',
   pulsador_na: 'S',
   pulsador_nc: 'S',
   interruptor: 'S',
@@ -69,7 +72,9 @@ export interface Plantilla {
 export const PLANTILLAS: Plantilla[] = [
   { nombre: 'Fase (L)', categoria: 'Alimentación', tipo: 'alimentacion_monofasica', parte: 'fase', hoja: 'mando' },
   { nombre: 'Neutro (N)', categoria: 'Alimentación', tipo: 'alimentacion_monofasica', parte: 'neutro', hoja: 'mando' },
+  { nombre: 'Tierra (PE)', categoria: 'Alimentación', tipo: 'alimentacion_monofasica', parte: 'tierra', hoja: 'mando' },
   { nombre: 'Fusible', categoria: 'Protecciones', tipo: 'fusible', parte: 'fusible', hoja: 'mando' },
+  { nombre: 'Magnetotérmico 2P (L+N)', categoria: 'Protecciones', tipo: 'magnetotermico_2p', parte: 'polos', hoja: 'mando' },
   { nombre: 'Pulsador NA', categoria: 'Mando', tipo: 'pulsador_na', parte: 'contacto_na', hoja: 'mando' },
   { nombre: 'Pulsador NC', categoria: 'Mando', tipo: 'pulsador_nc', parte: 'contacto_nc', hoja: 'mando' },
   { nombre: 'Interruptor', categoria: 'Mando', tipo: 'interruptor', parte: 'contacto_na', hoja: 'mando' },
@@ -77,8 +82,11 @@ export const PLANTILLAS: Plantilla[] = [
   { nombre: 'Temporizador (bobina)', categoria: 'Contactores y temporizadores', tipo: 'temporizador_conexion', parte: 'bobina', hoja: 'mando' },
   { nombre: 'Piloto', categoria: 'Señalización', tipo: 'piloto', parte: 'piloto', hoja: 'mando' },
   { nombre: 'Red trifásica', categoria: 'Alimentación', tipo: 'red_trifasica', parte: 'red', hoja: 'potencia' },
-  { nombre: 'Magnetotérmico', categoria: 'Protecciones', tipo: 'magnetotermico', parte: 'polos', hoja: 'potencia' },
-  { nombre: 'Fusibles (3)', categoria: 'Protecciones', tipo: 'fusible', parte: 'fusible', hoja: 'potencia' },
+  { nombre: 'Red trifásica con neutro', categoria: 'Alimentación', tipo: 'red_trifasica_n', parte: 'red', hoja: 'potencia' },
+  { nombre: 'Tierra (PE)', categoria: 'Alimentación', tipo: 'red_trifasica', parte: 'tierra', hoja: 'potencia' },
+  { nombre: 'Magnetotérmico 3P', categoria: 'Protecciones', tipo: 'magnetotermico', parte: 'polos', hoja: 'potencia' },
+  { nombre: 'Magnetotérmico 4P (3P+N)', categoria: 'Protecciones', tipo: 'magnetotermico_4p', parte: 'polos', hoja: 'potencia' },
+  { nombre: 'Fusibles tripolares', categoria: 'Protecciones', tipo: 'fusible', parte: 'polos', hoja: 'potencia' },
   { nombre: 'Relé térmico', categoria: 'Protecciones', tipo: 'rele_termico', parte: 'polos', hoja: 'potencia' },
   { nombre: 'Motor trifásico', categoria: 'Motores', tipo: 'motor_trifasico', parte: 'motor', hoja: 'potencia' },
   { nombre: 'Motor de 6 bornes (Y-Δ)', categoria: 'Motores', tipo: 'motor_trifasico_6', parte: 'motor', hoja: 'potencia' },
@@ -109,7 +117,14 @@ export function partesAdicionales(c: Componente): { nombre: string; parte: Parte
       return [
         { nombre: 'Fase (L)', parte: 'fase' },
         { nombre: 'Neutro (N)', parte: 'neutro' },
+        { nombre: 'Tierra (PE)', parte: 'tierra' },
       ]
+    case 'red_trifasica':
+    case 'red_trifasica_n':
+      return [{ nombre: 'Tierra (PE)', parte: 'tierra' }]
+    case 'motor_trifasico':
+    case 'motor_trifasico_6':
+      return [{ nombre: 'Borne de tierra (PE)', parte: 'tierra' }]
     default:
       return []
   }
@@ -124,24 +139,17 @@ function idElemento(esq: Esquema, hoja: string, comp: string) {
 
 /** Coloca una pieza nueva: crea el componente y su primer elemento. */
 export function colocarPlantilla(esq: Esquema, p: Plantilla, x: number, y: number): { esquema: Esquema; elemento: string } {
-  if (p.nombre === 'Fusibles (3)') {
-    // tres fusibles en paralelo uno junto a otro, cada uno su componente
-    const res = colocarPlantilla(esq, { ...p, nombre: 'Fusible' }, x, y)
-    const r2 = colocarPlantilla(res.esquema, { ...p, nombre: 'Fusible' }, x + 2, y)
-    const r3 = colocarPlantilla(r2.esquema, { ...p, nombre: 'Fusible' }, x + 4, y)
-    return { esquema: r3.esquema, elemento: res.elemento }
-  }
   // Fase y neutro reutilizan la alimentación existente si la hay
   let comp: Componente | undefined
   if (p.tipo === 'alimentacion_monofasica') comp = esq.componentes.find((c) => c.tipo === 'alimentacion_monofasica')
-  if (p.tipo === 'red_trifasica') comp = esq.componentes.find((c) => c.tipo === 'red_trifasica')
+  if (p.tipo === 'red_trifasica' || p.tipo === 'red_trifasica_n') comp = esq.componentes.find((c) => c.tipo === p.tipo)
   const componentes = [...esq.componentes]
   if (!comp) {
     const id = idLibre(
       esq.componentes.map((c) => c.id),
       PREFIJO[p.tipo],
     )
-    comp = { id, tipo: p.tipo, etiqueta: p.tipo === 'alimentacion_monofasica' ? '230 V' : p.tipo === 'red_trifasica' ? '3~ 400 V' : id }
+    comp = { id, tipo: p.tipo, etiqueta: p.tipo === 'alimentacion_monofasica' ? '230 V' : p.tipo === 'red_trifasica' ? '3~ 400 V' : p.tipo === 'red_trifasica_n' ? '3~+N 400/230 V' : id }
     if (p.tipo === 'temporizador_conexion') comp.parametros = { tiempo: 3 }
     if (p.tipo === 'piloto') comp.parametros = { color: 'verde' }
     componentes.push(comp)
@@ -207,10 +215,13 @@ export function cambiarParametro(esq: Esquema, id: string, clave: string, valor:
 
 /** Nombre del tipo de aparato, para el catálogo. */
 export const NOMBRE_TIPO: Record<TipoComponente, string> = {
-  alimentacion_monofasica: 'alimentación 230 V',
+  alimentacion_monofasica: 'alimentación 230 V (L, N, PE)',
   red_trifasica: 'red trifásica',
+  red_trifasica_n: 'red trifásica con neutro',
   fusible: 'fusible',
   magnetotermico: 'magnetotérmico',
+  magnetotermico_2p: 'magnetotérmico 2P',
+  magnetotermico_4p: 'magnetotérmico 4P',
   pulsador_na: 'pulsador NA',
   pulsador_nc: 'pulsador NC',
   interruptor: 'interruptor',

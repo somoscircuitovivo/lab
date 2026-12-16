@@ -6,7 +6,7 @@
 // Los contactores cambian sus contactos cuando su bobina se excita, lo que puede cambiar las redes,
 // así que se repite hasta que nada cambia (punto fijo), partiendo del estado anterior (memoria).
 
-import { bornesDeElemento, type Elemento, type Esquema } from '../modelo/esquema'
+import { bornesDeElemento, esAlimentacion, esMagnetotermico, type Elemento, type Esquema } from '../modelo/esquema'
 
 /** Lo que el usuario ha tocado. */
 export interface Entradas {
@@ -95,8 +95,8 @@ export function paresConductores(esq: Esquema, el: Elemento, tipo: string, ent: 
     case 'fusible':
       return pares()
     case 'polos':
-      if (tipo === 'magnetotermico') return ent.magnetotermicosAbiertos.has(c) ? [] : pares()
-      return pares() // polos del relé térmico: siempre conducen
+      if (esMagnetotermico(tipo)) return ent.magnetotermicosAbiertos.has(c) ? [] : pares()
+      return pares() // polos del relé térmico y fusibles: siempre conducen
     case 'contacto_principal':
       return accionados.has(c) ? pares() : []
     case 'contacto_na': {
@@ -132,7 +132,8 @@ export function analizar(esq: Esquema, ent: Entradas, accionados: ReadonlySet<st
     const t = tipos.get(el.componente)!
     if (el.parte === 'fase') redes.unir(nodo(el.id, 'L'), `fuente:${el.componente}:L`)
     if (el.parte === 'neutro') redes.unir(nodo(el.id, 'N'), `fuente:${el.componente}:N`)
-    if (el.parte === 'red') for (const f of FASES) redes.unir(nodo(el.id, f), `fuente:${el.componente}:${f}`)
+    if (el.parte === 'red') for (const b of bornesDeElemento(esq, el)) redes.unir(nodo(el.id, b), `fuente:${el.componente}:${b}`)
+    if (el.parte === 'tierra' && esAlimentacion(t)) redes.unir(nodo(el.id, 'PE'), `fuente:${el.componente}:PE`)
     for (const [a, b] of paresConductores(esq, el, t, ent, accionados)) redes.unir(nodo(el.id, a), nodo(el.id, b))
   }
   for (const cx of esq.conexiones) redes.unir(nodo(cx.desde.elemento, cx.desde.borne), nodo(cx.hasta.elemento, cx.hasta.borne))
@@ -149,6 +150,8 @@ export function analizar(esq: Esquema, ent: Entradas, accionados: ReadonlySet<st
       marcar(`fuente:${c.id}:N`, 'N')
     }
     if (c.tipo === 'red_trifasica') for (const f of FASES) marcar(`fuente:${c.id}:${f}`, f)
+    if (c.tipo === 'red_trifasica_n') for (const f of [...FASES, 'N']) marcar(`fuente:${c.id}:${f}`, f)
+    if (esAlimentacion(c.tipo) && esq.elementos.some((e) => e.componente === c.id && e.parte === 'tierra')) marcar(`fuente:${c.id}:PE`, 'PE')
   }
   return { redes, fuentes }
 }
@@ -264,9 +267,15 @@ export function simular(esq: Esquema, ent: Entradas, memoria: Memoria, t: number
   // Cortocircuitos: una red que contiene dos fuentes distintas
   const cortocircuitos: Resultado['cortocircuitos'] = []
   for (const [raiz, s] of analisis.fuentes) {
-    if (s.size < 2) continue
+    const sinPE = [...s].filter((x) => x !== 'PE').sort()
+    const derivacion = s.has('PE') && tieneFase(s)
+    // Neutro unido a tierra no es un cortocircuito (puesta a tierra del neutro).
+    if (sinPE.length < 2 && !derivacion) continue
     const hoja = esq.elementos.find((e) => bornesDeElemento(esq, e).some((b) => analisis.redes.buscar(nodo(e.id, b)) === raiz))?.hoja ?? ''
-    cortocircuitos.push({ hoja, descripcion: `Cortocircuito entre ${[...s].sort().join(' y ')}` })
+    cortocircuitos.push({
+      hoja,
+      descripcion: sinPE.length >= 2 ? `Cortocircuito entre ${sinPE.join(' y ')}` : `Derivación a tierra entre ${sinPE.join(' y ')} y PE`,
+    })
   }
 
   return {

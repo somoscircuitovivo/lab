@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "properties": {
     "formato": { "const": "circuitovivo-esq" },
-    "version": { "enum": [1, 2], "description": "2 es la versión actual; la 1 se sigue leyendo" },
+    "version": { "enum": [1, 2, 3], "description": "3 es la versión actual; la 1 y la 2 se siguen leyendo" },
     "meta": {
       "type": "object",
       "required": ["titulo"],
@@ -107,8 +107,11 @@
       "enum": [
         "alimentacion_monofasica",
         "red_trifasica",
+        "red_trifasica_n",
         "fusible",
         "magnetotermico",
+        "magnetotermico_2p",
+        "magnetotermico_4p",
         "pulsador_na",
         "pulsador_nc",
         "interruptor",
@@ -125,6 +128,7 @@
         "fase",
         "neutro",
         "red",
+        "tierra",
         "fusible",
         "polos",
         "contacto_na",

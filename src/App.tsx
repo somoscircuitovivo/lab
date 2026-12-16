@@ -22,7 +22,7 @@ import {
 import { IconoPieza } from './simbolos/IconoPieza'
 import { COLOR_CONDUCTOR, NOMBRE_CONDUCTOR, type Conductor } from './simulacion/conductores'
 import { Lienzo, type Modo, type Seleccion } from './editor/Lienzo'
-import { leerEsquema, type Esquema, type Parte } from './modelo/esquema'
+import { esAlimentacion, esMagnetotermico, leerEsquema, type Esquema, type Parte } from './modelo/esquema'
 import { ENTRADAS_INICIALES, MEMORIA_INICIAL, simular, type Entradas } from './simulacion/motor'
 import { explicarCortocircuito, explicarSimulacion, revisarEsquema } from './simulacion/diagnostico'
 
@@ -262,8 +262,8 @@ export default function App() {
                       .map((c) => (
                         <details key={c.id}>
                           <summary>
-                            {c.tipo === 'alimentacion_monofasica' ? (
-                              `Alimentación ${c.etiqueta ?? ''}`
+                            {esAlimentacion(c.tipo) ? (
+                              `${NOMBRE_TIPO[c.tipo][0].toUpperCase()}${NOMBRE_TIPO[c.tipo].slice(1)} ${c.tipo === 'alimentacion_monofasica' ? '' : (c.etiqueta ?? '')}`
                             ) : (
                               <>
                                 <span className="ref">-{c.etiqueta ?? c.id}</span> {NOMBRE_TIPO[c.tipo]}
@@ -416,7 +416,7 @@ export default function App() {
               setEntradas((e) =>
                 tipo === 'interruptor'
                   ? { ...e, interruptoresCerrados: alternar(e.interruptoresCerrados, id) }
-                  : tipo === 'magnetotermico'
+                  : esMagnetotermico(tipo)
                     ? { ...e, magnetotermicosAbiertos: alternar(e.magnetotermicosAbiertos, id) }
                     : { ...e, termicosDisparados: alternar(e.termicosDisparados, id) },
               )

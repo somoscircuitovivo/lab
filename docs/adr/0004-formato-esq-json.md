@@ -12,4 +12,4 @@ Detalle completo en `docs/formato-esq-json.md`.
 
 ## Consecuencias
 - Ficheros fáciles de revisar en Git y de corregir a mano.
-- Campo `version` obligatorio para poder migrar formatos antiguos. Versión actual: 2 (ver ADR 0005).
+- Campo `version` obligatorio para poder migrar formatos antiguos. Versión actual: 3 (ver ADR 0005 y 0006).

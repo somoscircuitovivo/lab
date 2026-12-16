@@ -33,6 +33,7 @@ const NOMBRE_PARTE: Record<string, string> = {
   fase: 'fase',
   neutro: 'neutro',
   red: 'red',
+  tierra: 'tierra',
 }
 
 const PARTES_DE_PASO = new Set(['fusible', 'polos', 'contacto_principal', 'contacto_na', 'contacto_nc'])
@@ -92,6 +93,10 @@ export function revisarEsquema(esq: Esquema): Aviso[] {
 
   const hayTermico = esq.elementos.some((e) => e.parte === 'polos' && comps.get(e.componente)?.tipo === 'rele_termico')
   for (const el of esq.elementos.filter((e) => e.parte === 'motor')) {
+    if (!esq.elementos.some((e) => e.componente === el.componente && e.parte === 'tierra'))
+      avisos.push({ nivel: 'consejo', texto: `${ref(comps.get(el.componente), el.componente)} no tiene conductor de protección (PE): conecta su borne de tierra, en verde-amarillo.`, elementos: [el.id] })
+  }
+  for (const el of esq.elementos.filter((e) => e.parte === 'motor')) {
     if (!hayTermico)
       avisos.push({ nivel: 'consejo', texto: `${ref(comps.get(el.componente), el.componente)} no tiene relé térmico: el motor queda sin protección contra sobrecargas.`, elementos: [el.id] })
   }
@@ -116,6 +121,8 @@ function motivoAbierto(esq: Esquema, el: Elemento, par: [string, string], res: R
     case 'interruptor':
       return `${quien} está abierto: ciérralo.`
     case 'magnetotermico':
+    case 'magnetotermico_2p':
+    case 'magnetotermico_4p':
       return `${r} está desconectado.`
     case 'rele_termico':
       return el.parte === 'contacto_nc' ? `${quien} se ha abierto porque el relé térmico ha disparado.` : `${quien} solo se cierra cuando el relé térmico dispara.`
@@ -247,6 +254,8 @@ export function explicarSimulacion(esq: Esquema, ent: Entradas, res: Resultado):
 
 /** Explica un cortocircuito en lenguaje de aula. */
 export function explicarCortocircuito(descripcion: string, nombreHoja: string): string {
+  if (descripcion.startsWith('Derivación a tierra'))
+    return `Derivación a tierra en ${nombreHoja}: una fase toca el conductor de protección (PE). En una instalación real saltaría el diferencial. Revisa los cables verde-amarillo.`
   const fases = descripcion.replace('Cortocircuito entre ', '').split(' y ')
   if (fases.includes('N'))
     return `Cortocircuito en ${nombreHoja}: la fase llega al neutro sin pasar por ninguna bobina ni piloto. Revisa el último cable que has puesto.`

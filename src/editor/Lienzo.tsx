@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { bornesDeElemento, type Esquema } from '../modelo/esquema'
+import { bornesDeElemento, esMagnetotermico, type Esquema } from '../modelo/esquema'
 import { CELDA, cajaRelativa, posicionBorne, posicionesBornes } from '../simbolos/geometria'
 import { Simbolo } from '../simbolos/Simbolo'
 import { COLOR_CONDUCTOR, identificarConductores } from '../simulacion/conductores'
@@ -151,7 +151,7 @@ export function Lienzo(p: Props) {
         const conduce = paresConductores(p.esquema, el, comp.tipo, p.entradas, p.resultado.accionados).length > 0
         const caja = cajaRelativa(el.parte, bornes.length)
         const sel = p.seleccion?.tipo === 'elemento' && p.seleccion.id === el.id
-        const accionable = ['pulsador_na', 'pulsador_nc', 'interruptor', 'magnetotermico', 'rele_termico'].includes(comp.tipo) && el.parte !== 'contacto_principal'
+        const accionable = (['pulsador_na', 'pulsador_nc', 'interruptor', 'rele_termico'].includes(comp.tipo) || esMagnetotermico(comp.tipo)) && el.parte !== 'contacto_principal'
         const motor = p.resultado.motores.get(comp.id)
         return (
           <g key={el.id} transform={`translate(${el.x * CELDA} ${el.y * CELDA})`} className={`elemento${sel ? ' seleccionado' : ''}${p.modo === 'simular' && accionable ? ' accionable' : ''}`}>

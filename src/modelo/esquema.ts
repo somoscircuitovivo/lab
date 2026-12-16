@@ -1,16 +1,23 @@
-// Tipos y validación del formato .esq.json (versión 2; se leen también los de la versión 1).
+// Tipos y validación del formato .esq.json (versión 3; se leen también los de las versiones 1 y 2).
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 /** Versión del formato que se escribe. */
-export const VERSION_FORMATO = 2
+export const VERSION_FORMATO = 3
+/** Magnetotérmicos de 2, 3 o 4 polos. */
+export const esMagnetotermico = (tipo?: string) => tipo === 'magnetotermico' || tipo === 'magnetotermico_2p' || tipo === 'magnetotermico_4p'
+/** Alimentaciones (fuentes de tensión). */
+export const esAlimentacion = (tipo?: string) => tipo === 'alimentacion_monofasica' || tipo === 'red_trifasica' || tipo === 'red_trifasica_n'
 /** Versiones que se pueden abrir. */
-export const VERSIONES_LEIDAS: readonly number[] = [1, 2]
+export const VERSIONES_LEIDAS: readonly number[] = [1, 2, 3]
 
 export type TipoComponente =
   | 'alimentacion_monofasica'
   | 'red_trifasica'
+  | 'red_trifasica_n'
   | 'fusible'
   | 'magnetotermico'
+  | 'magnetotermico_2p'
+  | 'magnetotermico_4p'
   | 'pulsador_na'
   | 'pulsador_nc'
   | 'interruptor'
@@ -25,6 +32,7 @@ export type Parte =
   | 'fase'
   | 'neutro'
   | 'red'
+  | 'tierra'
   | 'fusible'
   | 'polos'
   | 'contacto_na'
@@ -91,10 +99,13 @@ export interface Esquema {
 
 /** Partes que admite cada tipo de componente. */
 export const PARTES_POR_TIPO: Record<TipoComponente, Parte[]> = {
-  alimentacion_monofasica: ['fase', 'neutro'],
-  red_trifasica: ['red'],
-  fusible: ['fusible'],
+  alimentacion_monofasica: ['fase', 'neutro', 'tierra'],
+  red_trifasica: ['red', 'tierra'],
+  red_trifasica_n: ['red', 'tierra'],
+  fusible: ['fusible', 'polos'],
   magnetotermico: ['polos'],
+  magnetotermico_2p: ['polos'],
+  magnetotermico_4p: ['polos'],
   pulsador_na: ['contacto_na'],
   pulsador_nc: ['contacto_nc'],
   interruptor: ['contacto_na'],
@@ -102,8 +113,8 @@ export const PARTES_POR_TIPO: Record<TipoComponente, Parte[]> = {
   rele_termico: ['polos', 'contacto_nc', 'contacto_na'],
   temporizador_conexion: ['bobina', 'contacto_na', 'contacto_nc'],
   piloto: ['piloto'],
-  motor_trifasico: ['motor'],
-  motor_trifasico_6: ['motor'],
+  motor_trifasico: ['motor', 'tierra'],
+  motor_trifasico_6: ['motor', 'tierra'],
 }
 
 /** Bornes por defecto de cada parte, según el tipo de componente. */
@@ -114,10 +125,15 @@ export function bornesPorDefecto(tipo: TipoComponente, parte: Parte): string[] {
     case 'neutro':
       return ['N']
     case 'red':
-      return ['L1', 'L2', 'L3']
+      return tipo === 'red_trifasica_n' ? ['L1', 'L2', 'L3', 'N'] : ['L1', 'L2', 'L3']
+    case 'tierra':
+      return ['PE']
     case 'fusible':
       return ['1', '2']
     case 'polos':
+      if (tipo === 'magnetotermico_2p') return ['1', '2', '3', '4']
+      if (tipo === 'magnetotermico_4p') return ['1', '2', '3', '4', '5', '6', '7', '8']
+      return ['1', '2', '3', '4', '5', '6']
     case 'contacto_principal':
       return ['1', '2', '3', '4', '5', '6']
     case 'bobina':
@@ -225,7 +241,7 @@ export function leerEsquema(texto: string): Esquema {
   return migrar(datos as Esquema)
 }
 
-/** Pasa un esquema de una versión anterior a la actual. La versión 2 solo añade tipos, así que la 1 se lee tal cual. */
+/** Pasa un esquema de una versión anterior a la actual. Las versiones 2 y 3 solo añaden tipos y partes, así que las anteriores se leen tal cual. */
 export function migrar(esq: Esquema): Esquema {
   return esq.version === VERSION_FORMATO ? esq : { ...esq, version: VERSION_FORMATO }
 }
