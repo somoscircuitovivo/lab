@@ -120,6 +120,10 @@ footer { font-size: var(--cv-fs-xs); padding: var(--cv-esp-2) var(--cv-esp-4); c
 .aviso-corto button { margin-left: var(--cv-esp-2); }
 .hojas .vista { margin-left: auto; display: flex; gap: var(--cv-esp-2); align-items: center; }
 .hojas .nota-vista { font-size: var(--cv-fs-xs); color: var(--cv-texto-tenue); }
+.propiedades .botones { display: flex; gap: var(--cv-esp-2); flex-wrap: wrap; }
+.tramo-asa { fill: #fff; stroke: var(--acento); stroke-width: 1.5; }
+.tramo-asa.mueve-x { cursor: ew-resize; }
+.tramo-asa.mueve-y { cursor: ns-resize; }
 .cable-zona { stroke: transparent; stroke-width: 10; fill: none; cursor: pointer; }
 @media (max-width: 700px) { .cuerpo { flex-direction: column; } aside { width: auto; border-right: none; border-bottom: 1px solid var(--borde); } }
 .avisos { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--cv-esp-2); }

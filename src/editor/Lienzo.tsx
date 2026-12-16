@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { bornesDeElemento, esMagnetotermico, type Esquema } from '../modelo/esquema'
 import { CELDA, cajaRelativa, posicionBorne, posicionesBornes, posicionUnifilar } from '../simbolos/geometria'
 import { Simbolo } from '../simbolos/Simbolo'
+import { moverElemento } from './acciones'
+import { esquinas, esVertical, moverTramo, partirTramo, prepararTramo, recorrido, type Punto } from './recorrido'
 import { COLOR_CONDUCTOR, identificarConductores } from '../simulacion/conductores'
 import { paresConductores, type Entradas, type Resultado } from '../simulacion/motor'
 
@@ -30,25 +32,18 @@ interface Props {
   onSeleccionar: (s: Seleccion | null) => void
   onPulsar: (componente: string, apretado: boolean) => void
   onConmutar: (componente: string) => void
+  /** Nuevo recorrido de un cable (sin puntos: trazado automático). */
+  onRecorrido: (id: string, puntos?: Punto[]) => void
   /** Vista unifilar de la potencia: cada grupo de cables entre dos aparatos se dibuja como una sola línea. Solo lectura. */
   unifilar?: boolean
 }
 
 const COLORES_PILOTO: Record<string, string> = { verde: '#2a9d8f', rojo: '#e63946', amarillo: '#f4c430', blanco: '#f1f1f1', azul: '#3a86ff' }
 
-function recorrido(a: [number, number], b: [number, number], puntos?: [number, number][]): [number, number][] {
-  const pts: [number, number][] = [a]
-  if (puntos?.length) pts.push(...puntos)
-  else if (a[0] !== b[0] && a[1] !== b[1]) {
-    const medio = Math.round((a[1] + b[1]) / 2)
-    pts.push([a[0], medio], [b[0], medio])
-  }
-  pts.push(b)
-  return pts
-}
+const camino = (pts: Punto[]) => 'M' + pts.map(([x, y]) => `${x * CELDA} ${y * CELDA}`).join(' L')
 
-function trazado(a: [number, number], b: [number, number], puntos?: [number, number][]): string {
-  return 'M' + recorrido(a, b, puntos).map(([x, y]) => `${x * CELDA} ${y * CELDA}`).join(' L')
+function trazado(a: Punto, b: Punto, puntos?: Punto[]): string {
+  return camino(recorrido(a, b, puntos))
 }
 
 /** Trazos oblicuos que indican cuántos conductores lleva una línea unifilar (uno por conductor). */
@@ -84,10 +79,14 @@ export function Lienzo(p: Props) {
   const [arrastre, setArrastre] = useState<{ id: string; dx: number; dy: number; x: number; y: number } | null>(null)
   const [cableDesde, setCableDesde] = useState<{ elemento: string; borne: string } | null>(null)
   const [raton, setRaton] = useState<[number, number] | null>(null)
+  // Tramo de cable que se está arrastrando: se mueve en perpendicular a su dirección.
+  const [tramo, setTramo] = useState<{ cx: string; pts: Punto[]; i: number; vertical: boolean; desde: number; d: number } | null>(null)
 
   const elementos = p.esquema.elementos.filter((e) => e.hoja === p.hoja)
   const conexiones = p.esquema.conexiones.filter((c) => c.hoja === p.hoja)
   const comps = new Map(p.esquema.componentes.map((c) => [c.id, c]))
+  // Mientras se arrastra una pieza, sus cables se ven como quedarán al soltarla.
+  const vistaArrastre = arrastre ? moverElemento(p.esquema, arrastre.id, arrastre.x, arrastre.y) : null
   const editable = p.modo === 'editar' && !p.unifilar
   // Lo que forma parte de un cortocircuito se pinta en rojo.
   const cortoCx = new Set(p.resultado.cortocircuitos.flatMap((c) => c.conexiones))
@@ -147,11 +146,16 @@ export function Lienzo(p: Props) {
         const [x, y] = celdaDe(ev)
         setRaton([x, y])
         if (arrastre) setArrastre({ ...arrastre, x: Math.round(x - arrastre.dx), y: Math.round(y - arrastre.dy) })
+        if (tramo) setTramo({ ...tramo, d: Math.round((tramo.vertical ? x : y) - tramo.desde) })
       }}
       onPointerUp={() => {
         if (arrastre) {
           p.onMover(arrastre.id, arrastre.x, arrastre.y)
           setArrastre(null)
+        }
+        if (tramo) {
+          if (tramo.d) p.onRecorrido(tramo.cx, esquinas(moverTramo(tramo.pts, tramo.i, tramo.vertical, tramo.d)))
+          setTramo(null)
         }
       }}
       onPointerDown={(ev) => {
@@ -200,7 +204,9 @@ export function Lienzo(p: Props) {
         const a = posicionBorne(p.esquema, mover(ea), cx.desde.borne)
         const b = posicionBorne(p.esquema, mover(eb), cx.hasta.borne)
         if (!a || !b) return null
-        const d = trazado(a, b, arrastre ? undefined : cx.puntos)
+        const puntos = arrastre && (arrastre.id === ea.id || arrastre.id === eb.id) ? vistaArrastre?.conexiones.find((c) => c.id === cx.id)?.puntos : cx.puntos
+        const pts = tramo?.cx === cx.id ? moverTramo(tramo.pts, tramo.i, tramo.vertical, tramo.d) : recorrido(a, b, puntos)
+        const d = camino(pts)
         const tension = p.modo === 'simular' && p.resultado.conexionesConTension.has(cx.id)
         const sel = p.seleccion?.tipo === 'conexion' && p.seleccion.id === cx.id
         const conductor = conductores.get(cx.id) ?? null
@@ -222,8 +228,49 @@ export function Lienzo(p: Props) {
                   ev.stopPropagation()
                   p.onSeleccionar({ tipo: 'conexion', id: cx.id })
                 }}
+                onDoubleClick={(ev) => {
+                  // Doble clic: parte el tramo en ese punto para poder sacar un codo.
+                  const [x, y] = celdaDe(ev)
+                  let mejor = -1
+                  let dist = Infinity
+                  let m: Punto = [0, 0]
+                  for (let k = 0; k < pts.length - 1; k++) {
+                    const [p1, p2] = [pts[k], pts[k + 1]]
+                    const px = Math.round(Math.min(Math.max(x, Math.min(p1[0], p2[0])), Math.max(p1[0], p2[0])))
+                    const py = Math.round(Math.min(Math.max(y, Math.min(p1[1], p2[1])), Math.max(p1[1], p2[1])))
+                    const dd = Math.hypot(px - x, py - y)
+                    if (dd < dist) [dist, mejor, m] = [dd, k, [px, py]]
+                  }
+                  if (mejor >= 0) p.onRecorrido(cx.id, partirTramo(pts, mejor, m).slice(1, -1))
+                }}
               />
             )}
+            {editable &&
+              sel &&
+              !arrastre &&
+              pts.slice(0, -1).map((q, k) => {
+                const r = pts[k + 1]
+                if (q[0] === r[0] && q[1] === r[1]) return null
+                const vertical = esVertical(q, r)
+                return (
+                  <rect
+                    key={k}
+                    className={`tramo-asa ${vertical ? 'mueve-x' : 'mueve-y'}`}
+                    x={((q[0] + r[0]) / 2) * CELDA - 5}
+                    y={((q[1] + r[1]) / 2) * CELDA - 5}
+                    width={10}
+                    height={10}
+                    onPointerDown={(ev) => {
+                      ev.stopPropagation()
+                      const prep = prepararTramo(pts, k)
+                      const [x, y] = celdaDe(ev)
+                      setTramo({ cx: cx.id, pts: prep.pts, i: prep.i, vertical, desde: vertical ? x : y, d: 0 })
+                    }}
+                  >
+                    <title>Arrastra para mover este tramo del cable</title>
+                  </rect>
+                )
+              })}
           </g>
         )
       })}
