@@ -29,6 +29,8 @@ import { aparatosDelCorto, explicarCortocircuito, explicarSimulacion, revisarEsq
 
 const EJEMPLOS: Record<string, string> = { 'Marcha-paro': marchaParo, 'Inversión de giro': inversionGiro, 'Estrella-triángulo': estrellaTriangulo }
 const CLAVE_GUARDADO = 'circuitovivo-lab:esquema'
+const ZOOM_MIN = 0.4
+const ZOOM_MAX = 2
 
 type Pendiente = { tipo: 'plantilla'; plantilla: Plantilla } | { tipo: 'parte'; componente: string; parte: Parte; nombre: string }
 
@@ -95,6 +97,8 @@ export default function App() {
   const [esquema, setEsquema] = useState<Esquema>(cargarInicial)
   const [hoja, setHoja] = useState('mando')
   const [vista, setVista] = useState<'multifilar' | 'unifilar'>('multifilar')
+  const [dividido, setDividido] = useState(true)
+  const [zoom, setZoom] = useState<Record<string, number>>({})
   const [modo, setModo] = useState<Modo>('editar')
   const [entradas, setEntradas] = useState<Entradas>(ENTRADAS_INICIALES)
   const [seleccion, setSeleccion] = useState<Seleccion | null>(null)
@@ -140,8 +144,8 @@ export default function App() {
   }, [modo, seleccion])
 
   const tipoHoja = esquema.hojas.find((h) => h.id === hoja)?.tipo ?? 'mando'
-  // La vista unifilar es solo para ver la potencia; al colocar una pieza se vuelve a multifilar.
-  const unifilar = vista === 'unifilar' && tipoHoja === 'potencia' && !pendiente
+  // Mando y potencia a la vez (dividido) o una sola hoja. La hoja activa es la del último panel tocado.
+  const hojasVisibles = dividido ? esquema.hojas : esquema.hojas.filter((h) => h.id === hoja)
   const cableSel = seleccion?.tipo === 'conexion' ? esquema.conexiones.find((c) => c.id === seleccion.id) : undefined
   const elementoSel = seleccion?.tipo === 'elemento' ? esquema.elementos.find((e) => e.id === seleccion.id) : undefined
   const compSel = elementoSel && esquema.componentes.find((c) => c.id === elementoSel.componente)
@@ -216,18 +220,28 @@ export default function App() {
       <div className="franja" />
 
       <nav className="hojas">
+        <button className={dividido ? 'activo' : ''} onClick={() => setDividido(true)} title="Mando y potencia a la vez, una al lado de la otra">
+          Las dos hojas
+        </button>
         {esquema.hojas.map((h) => (
-          <button key={h.id} className={h.id === hoja ? 'activo' : ''} onClick={() => setHoja(h.id)}>
+          <button
+            key={h.id}
+            className={!dividido && h.id === hoja ? 'activo' : ''}
+            onClick={() => {
+              setDividido(false)
+              setHoja(h.id)
+            }}
+          >
             {h.nombre}
           </button>
         ))}
-        {tipoHoja === 'potencia' && (
+        {(dividido || tipoHoja === 'potencia') && (
           <div className="vista" role="group" aria-label="Forma de dibujar la potencia">
-            {unifilar && <span className="nota-vista">Solo lectura: vuelve a multifilar para editar.</span>}
-            <button className={!unifilar ? 'activo' : ''} onClick={() => setVista('multifilar')} title="Un cable por conductor: L1, L2, L3, N y PE">
+            {vista === 'unifilar' && <span className="nota-vista">Potencia en unifilar, solo lectura: vuelve a multifilar para editarla.</span>}
+            <button className={vista === 'multifilar' ? 'activo' : ''} onClick={() => setVista('multifilar')} title="Un cable por conductor: L1, L2, L3, N y PE">
               Multifilar
             </button>
-            <button className={unifilar ? 'activo' : ''} onClick={() => setVista('unifilar')} title="Una sola línea por grupo de conductores, con un trazo por conductor">
+            <button className={vista === 'unifilar' ? 'activo' : ''} onClick={() => setVista('unifilar')} title="Una sola línea por grupo de conductores, con un trazo por conductor">
               Unifilar
             </button>
           </div>
@@ -429,42 +443,73 @@ export default function App() {
               <p key={i} className="error aviso-corto" role="alert">
                 ⚠ {conRefs(explicarCortocircuito(c.descripcion, esquema.hojas.find((h) => h.id === c.hoja)?.nombre ?? c.hoja))}{' '}
                 {aparatos ? <>El camino del cortocircuito está en rojo: pasa por {conRefs(aparatos)}. Busca ahí el cable mal puesto.</> : 'El cable del cortocircuito está marcado en rojo.'}
-                {c.hoja !== hoja && <button onClick={() => setHoja(c.hoja)}>Ver {esquema.hojas.find((h) => h.id === c.hoja)?.nombre ?? c.hoja}</button>}
+                {!dividido && c.hoja !== hoja && <button onClick={() => setHoja(c.hoja)}>Ver {esquema.hojas.find((h) => h.id === c.hoja)?.nombre ?? c.hoja}</button>}
               </p>
             )
           })}
-          <Lienzo
-            esquema={esquema}
-            hoja={hoja}
-            modo={modo}
-            entradas={entradas}
-            resultado={resultado}
-            seleccion={seleccion}
-            colocando={!!pendiente}
-            unifilar={unifilar}
-            onColocar={(x, y) => {
-              if (!pendiente) return
-              const r = pendiente.tipo === 'plantilla' ? colocarPlantilla(esquema, pendiente.plantilla, x, y) : anadirParte(esquema, pendiente.componente, pendiente.parte, hoja, x, y)
-              setEsquema(r.esquema)
-              setSeleccion({ tipo: 'elemento', id: r.elemento })
-              setPendiente(null)
-            }}
-            onMover={(id, x, y) => setEsquema((s) => moverElemento(s, id, x, y))}
-            onRecorrido={(id, puntos) => setEsquema((s) => cambiarRecorrido(s, id, puntos))}
-            onConectar={(a, b) => setEsquema((s) => conectar(s, hoja, a, b))}
-            onSeleccionar={setSeleccion}
-            onPulsar={(id, ap) => setEntradas((e) => ({ ...e, pulsados: alternar(e.pulsados, id, ap) }))}
-            onConmutar={(id) => {
-              const tipo = esquema.componentes.find((c) => c.id === id)?.tipo
-              setEntradas((e) =>
-                tipo === 'interruptor'
-                  ? { ...e, interruptoresCerrados: alternar(e.interruptoresCerrados, id) }
-                  : esMagnetotermico(tipo)
-                    ? { ...e, magnetotermicosAbiertos: alternar(e.magnetotermicosAbiertos, id) }
-                    : { ...e, termicosDisparados: alternar(e.termicosDisparados, id) },
+          <div className={`paneles${dividido ? ' dividido' : ''}`}>
+            {hojasVisibles.map((h) => {
+              const z = zoom[h.id] ?? (dividido ? 0.8 : 1)
+              const cambiarZoom = (n: number) => setZoom((zz) => ({ ...zz, [h.id]: Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(n * 10) / 10)) }))
+              return (
+                <section key={h.id} className={`panel${h.id === hoja ? ' activo' : ''}`} onPointerDownCapture={() => !pendiente && h.id !== hoja && setHoja(h.id)}>
+                  <div className="panel-barra">
+                    {dividido && <span className="panel-nombre">{h.nombre}</span>}
+                    <div className="zoom" role="group" aria-label={`Zoom de ${h.nombre}`}>
+                      <button onClick={() => cambiarZoom(z - 0.1)} disabled={z <= ZOOM_MIN} title="Reducir" aria-label="Reducir">
+                        −
+                      </button>
+                      <button className="zoom-valor" onClick={() => cambiarZoom(1)} title="Volver al 100 %">
+                        {Math.round(z * 100)} %
+                      </button>
+                      <button onClick={() => cambiarZoom(z + 0.1)} disabled={z >= ZOOM_MAX} title="Ampliar" aria-label="Ampliar">
+                        +
+                      </button>
+                    </div>
+                  </div>
+                  <div className="panel-lienzo">
+                    <Lienzo
+                      esquema={esquema}
+                      hoja={h.id}
+                      modo={modo}
+                      entradas={entradas}
+                      resultado={resultado}
+                      seleccion={seleccion}
+                      colocando={!!pendiente && h.id === hoja}
+                      // La vista unifilar es solo para ver la potencia; al colocar una pieza se vuelve a multifilar.
+                      unifilar={h.tipo === 'potencia' && vista === 'unifilar' && !pendiente}
+                      zoom={z}
+                      onColocar={(x, y) => {
+                        if (!pendiente) return
+                        const r =
+                          pendiente.tipo === 'plantilla'
+                            ? colocarPlantilla(esquema, { ...pendiente.plantilla, hoja: h.id as 'mando' }, x, y)
+                            : anadirParte(esquema, pendiente.componente, pendiente.parte, h.id, x, y)
+                        setEsquema(r.esquema)
+                        setSeleccion({ tipo: 'elemento', id: r.elemento })
+                        setPendiente(null)
+                      }}
+                      onMover={(id, x, y) => setEsquema((s) => moverElemento(s, id, x, y))}
+                      onRecorrido={(id, puntos) => setEsquema((s) => cambiarRecorrido(s, id, puntos))}
+                      onConectar={(a, b) => setEsquema((s) => conectar(s, h.id, a, b))}
+                      onSeleccionar={setSeleccion}
+                      onPulsar={(id, ap) => setEntradas((e) => ({ ...e, pulsados: alternar(e.pulsados, id, ap) }))}
+                      onConmutar={(id) => {
+                        const tipo = esquema.componentes.find((c) => c.id === id)?.tipo
+                        setEntradas((e) =>
+                          tipo === 'interruptor'
+                            ? { ...e, interruptoresCerrados: alternar(e.interruptoresCerrados, id) }
+                            : esMagnetotermico(tipo)
+                              ? { ...e, magnetotermicosAbiertos: alternar(e.magnetotermicosAbiertos, id) }
+                              : { ...e, termicosDisparados: alternar(e.termicosDisparados, id) },
+                        )
+                      }}
+                    />
+                  </div>
+                </section>
               )
-            }}
-          />
+            })}
+          </div>
         </main>
       </div>
       <footer>

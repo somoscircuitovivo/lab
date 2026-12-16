@@ -66,8 +66,19 @@ aside h3:first-child { margin-top: 0; }
 .propiedades input:focus, .propiedades select:focus { border-color: var(--cv-foco); outline: none; }
 .estado { padding-left: 1.1rem; font-size: var(--cv-fs-sm); color: var(--cv-texto-suave); }
 .estado strong, .ref { font-family: var(--cv-font-mono); font-size: .92em; white-space: nowrap; }
-.zona-lienzo { flex: 1; overflow: auto; background: var(--cv-fondo); padding: var(--cv-esp-4); }
-.zona-lienzo > svg { background: var(--lienzo-fondo); border-radius: var(--cv-radio-lg); box-shadow: var(--cv-sombra-2); }
+.zona-lienzo { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--cv-fondo); padding: var(--cv-esp-4); gap: var(--cv-esp-3); }
+.zona-lienzo .aviso-corto { margin: 0; }
+/* Uno o dos paneles de dibujo, cada uno con su barra de zoom y su propio desplazamiento. */
+.paneles { flex: 1; min-height: 0; display: flex; gap: var(--cv-esp-3); }
+.panel { flex: 1; min-width: 0; display: flex; flex-direction: column; border-radius: var(--cv-radio-lg); box-shadow: inset 0 0 0 1.5px var(--cv-borde); }
+.paneles.dividido .panel.activo { box-shadow: inset 0 0 0 2px var(--cv-lima); }
+.panel-barra { display: flex; align-items: center; gap: var(--cv-esp-2); padding: var(--cv-esp-2) var(--cv-esp-3); }
+.panel-nombre { font-weight: 600; font-size: var(--cv-fs-sm); }
+.zoom { margin-left: auto; display: flex; gap: 4px; align-items: center; }
+.zoom button { min-width: 2.2rem; padding: 4px 8px; }
+.zoom .zoom-valor { font-family: var(--cv-font-mono); font-size: var(--cv-fs-xs); min-width: 4rem; }
+.panel-lienzo { flex: 1; min-height: 0; overflow: auto; padding: 0 var(--cv-esp-3) var(--cv-esp-3); }
+.panel-lienzo > svg { background: var(--lienzo-fondo); border-radius: var(--cv-radio-lg); box-shadow: var(--cv-sombra-2); }
 .error {
   background: var(--cv-error-fondo); color: var(--cv-texto); border-left: 4px solid var(--cv-error); border-radius: var(--cv-radio-sm);
   padding: var(--cv-esp-3) var(--cv-esp-4); white-space: pre-line; margin: var(--cv-esp-2) 0; font-size: var(--cv-fs-sm);
