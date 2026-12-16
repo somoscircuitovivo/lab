@@ -129,7 +129,7 @@ function motivoAbierto(esq: Esquema, el: Elemento, par: [string, string], res: R
       if (res.memoria.disparadas?.has(el.componente)) return `${r} se ha fundido por un cortocircuito. Arregla el cableado y haz clic en ${r} para cambiarlo.`
       return `${quien} está abierto.`
     case 'rele_termico':
-      return el.parte === 'contacto_nc' ? `${quien} se ha abierto porque el relé térmico ha disparado.` : `${quien} solo se cierra cuando el relé térmico dispara.`
+      return el.parte === 'contacto_nc' ? `${quien} se ha abierto porque el relé térmico ha disparado. Haz clic en ${r} para rearmarlo.` : `${quien} solo se cierra cuando el relé térmico dispara.`
     case 'temporizador_conexion':
       if (el.parte === 'contacto_nc') return `${quien} se ha abierto porque ${r} ya ha cumplido su tiempo.`
       if (res.memoria.excitados.has(el.componente)) return `${quien} aún no se ha cerrado: ${r} está contando ${String(c.parametros?.tiempo ?? 0)} s.`
@@ -193,9 +193,19 @@ function contactosQueFaltan(
   return null
 }
 
+/** Contacto abierto por una avería o una protección (relé térmico, magnetotérmico, fusible): se cuenta primero. */
+function esAveria(esq: Esquema, el: Elemento): boolean {
+  const tipo = esq.componentes.find((c) => c.id === el.componente)?.tipo
+  return (tipo === 'rele_termico' && el.parte === 'contacto_nc') || el.parte === 'fusible' || (el.parte === 'polos' && tipo !== 'rele_termico')
+}
+
 function explicarCamino(esq: Esquema, res: Resultado, camino: { el: Elemento; par: [string, string] }[]): string {
-  const motivos = [...new Set(camino.map((p) => motivoAbierto(esq, p.el, p.par, res)))]
-  return motivos.join(' ')
+  const motivos = (lista: typeof camino) => [...new Set(lista.map((p) => motivoAbierto(esq, p.el, p.par, res)))].join(' ')
+  const averias = camino.filter((p) => esAveria(esq, p.el))
+  const resto = camino.filter((p) => !esAveria(esq, p.el))
+  // Lo que bloquea de verdad va delante: pulsar S1 no sirve de nada con el térmico disparado.
+  if (averias.length && resto.length) return `${motivos(averias)} Después: ${motivos(resto)}`
+  return motivos(camino)
 }
 
 /** Explica por qué cada contactor, temporizador o motor parado no está funcionando. */

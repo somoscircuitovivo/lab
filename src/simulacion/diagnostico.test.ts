@@ -50,6 +50,15 @@ describe('por qué no funciona', () => {
     expect(t.find((x) => x.componente === 'KM1')!.texto).toContain('-F1 (95-96) se ha abierto porque el relé térmico ha disparado.')
   })
 
+  it('con el térmico disparado y sin pulsar S1, cuenta primero el térmico', () => {
+    const km1 = explicar(esq, con({ termicosDisparados: new Set(['F1']) })).find((x) => x.componente === 'KM1')!.texto
+    const termico = km1.indexOf('-F1 (95-96)')
+    const s1 = km1.indexOf('-S1 (3-4)')
+    expect(termico).toBeGreaterThan(-1)
+    expect(s1).toBeGreaterThan(termico)
+    expect(km1).toContain('Haz clic en -F1 para rearmarlo. Después:')
+  })
+
   it('con el motor en marcha no explica nada', () => {
     expect(explicar(esq, con({ pulsados: new Set(['S1']) }))).toEqual([])
   })
