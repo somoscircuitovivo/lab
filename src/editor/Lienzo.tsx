@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { bornesDeElemento, esMagnetotermico, type Esquema } from '../modelo/esquema'
+import { tamanoHoja } from './tamano'
 import { CELDA, cajaRelativa, posicionBorne, posicionesBornes, posicionUnifilar } from '../simbolos/geometria'
 import { Simbolo } from '../simbolos/Simbolo'
 import { moverElemento } from './acciones'
@@ -77,7 +78,7 @@ function marcasConductores(pts: [number, number][], n: number): string {
 }
 
 export function Lienzo(p: Props) {
-  const conductores = useMemo(() => identificarConductores(p.esquema, p.entradas, p.resultado.accionados), [p.esquema, p.entradas, p.resultado.accionados])
+  const conductores = useMemo(() => identificarConductores(p.esquema, p.resultado.entradas, p.resultado.accionados), [p.esquema, p.resultado.entradas, p.resultado.accionados])
   const svg = useRef<SVGSVGElement>(null)
   const [arrastre, setArrastre] = useState<{ id: string; dx: number; dy: number; x: number; y: number } | null>(null)
   const [cableDesde, setCableDesde] = useState<{ elemento: string; borne: string } | null>(null)
@@ -142,8 +143,7 @@ export function Lienzo(p: Props) {
     return [(ev.clientX - r.left) / (CELDA * z), (ev.clientY - r.top) / (CELDA * z)]
   }
 
-  const maxX = Math.max(40, ...elementos.map((e) => e.x + 10))
-  const maxY = Math.max(32, ...elementos.map((e) => e.y + 10))
+  const [maxX, maxY] = tamanoHoja(p.esquema, p.hoja)
 
   return (
     <svg
@@ -290,10 +290,11 @@ export function Lienzo(p: Props) {
         const comp = comps.get(el.componente)
         if (!comp) return null
         const bornes = bornesDeElemento(p.esquema, el)
-        const conduce = paresConductores(p.esquema, el, comp.tipo, p.entradas, p.resultado.accionados).length > 0
+        const conduce = paresConductores(p.esquema, el, comp.tipo, p.resultado.entradas, p.resultado.accionados).length > 0
         const caja = cajaRelativa(el.parte, bornes.length)
         const sel = p.seleccion?.tipo === 'elemento' && p.seleccion.id === el.id
-        const accionable = (['pulsador_na', 'pulsador_nc', 'interruptor', 'rele_termico'].includes(comp.tipo) || esMagnetotermico(comp.tipo)) && el.parte !== 'contacto_principal'
+        const disparada = !!p.resultado.memoria.disparadas?.has(comp.id)
+        const accionable = ((['pulsador_na', 'pulsador_nc', 'interruptor', 'rele_termico'].includes(comp.tipo) || esMagnetotermico(comp.tipo)) && el.parte !== 'contacto_principal') || disparada
         const motor = p.resultado.motores.get(comp.id)
         return (
           <g key={el.id} transform={`translate(${el.x * CELDA} ${el.y * CELDA})`} className={`elemento${sel ? ' seleccionado' : ''}${cortoEl.has(el.id) ? ' corto' : ''}${p.modo === 'simular' && accionable ? ' accionable' : ''}`}>

@@ -204,14 +204,20 @@ export function cambiarRecorrido(esq: Esquema, id: string, puntos?: Punto[]): Es
   }
 }
 
-export function conectar(esq: Esquema, hoja: string, a: { elemento: string; borne: string }, b: { elemento: string; borne: string }): Esquema {
-  if (a.elemento === b.elemento && a.borne === b.borne) return esq
+/** Por qué no se puede tender un cable entre dos bornes, en lenguaje de aula; null si se puede. */
+export function motivoSinCable(esq: Esquema, a: { elemento: string; borne: string }, b: { elemento: string; borne: string }): string | null {
+  if (a.elemento === b.elemento && a.borne === b.borne) return 'Un cable tiene que ir de un borne a otro distinto: has terminado en el mismo borne en el que empezaste.'
   const ya = esq.conexiones.some(
     (c) =>
       (c.desde.elemento === a.elemento && c.desde.borne === a.borne && c.hasta.elemento === b.elemento && c.hasta.borne === b.borne) ||
       (c.desde.elemento === b.elemento && c.desde.borne === b.borne && c.hasta.elemento === a.elemento && c.hasta.borne === a.borne),
   )
-  if (ya) return esq
+  if (ya) return 'Esos dos bornes ya están unidos por un cable; no hace falta otro.'
+  return null
+}
+
+export function conectar(esq: Esquema, hoja: string, a: { elemento: string; borne: string }, b: { elemento: string; borne: string }): Esquema {
+  if (motivoSinCable(esq, a, b)) return esq
   const id = idLibre(
     esq.conexiones.map((c) => c.id),
     'c',

@@ -228,16 +228,38 @@ export function validarEsquema(datos: unknown): string[] {
   return errores
 }
 
-/** Lee el texto de un fichero .esq.json. Lanza un Error con mensajes en español si no es válido. */
+/** Error al leer un fichero: una frase sencilla para el aula y la lista técnica de lo que falla. */
+export class ErrorFichero extends Error {
+  readonly resumen: string
+  readonly detalles: string[]
+  constructor(resumen: string, detalles: string[]) {
+    super(detalles.join('\n'))
+    this.name = 'ErrorFichero'
+    this.resumen = resumen
+    this.detalles = detalles
+  }
+}
+
+/** Resume en una frase por qué no se puede abrir un fichero. */
+export function resumenError(datos: unknown, errores: string[]): string {
+  const e = datos as Partial<Esquema> | null
+  if (!e || typeof e !== 'object' || e.formato !== 'circuitovivo-esq')
+    return 'Este fichero no es un esquema de Circuito Vivo Lab. Abre un fichero .esq.json guardado con la aplicación.'
+  if (typeof e.version === 'number' && e.version > VERSION_FORMATO && errores.length === 1)
+    return 'Este esquema se guardó con una versión más nueva de Circuito Vivo Lab. Recarga la página para actualizarla y vuelve a abrirlo.'
+  return 'El esquema está dañado o incompleto y no se puede abrir.'
+}
+
+/** Lee el texto de un fichero .esq.json. Lanza un ErrorFichero, en español, si no es válido. */
 export function leerEsquema(texto: string): Esquema {
   let datos: unknown
   try {
     datos = JSON.parse(texto)
   } catch {
-    throw new Error('El fichero no es JSON válido.')
+    throw new ErrorFichero(resumenError(null, []), ['El fichero no es JSON válido.'])
   }
   const errores = validarEsquema(datos)
-  if (errores.length) throw new Error(errores.join('\n'))
+  if (errores.length) throw new ErrorFichero(resumenError(datos, errores), errores)
   return migrar(datos as Esquema)
 }
 

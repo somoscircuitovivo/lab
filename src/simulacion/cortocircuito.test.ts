@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { leerEsquema } from '../modelo/esquema'
-import { ENTRADAS_INICIALES, MEMORIA_INICIAL, simular } from './motor'
+import { ENTRADAS_INICIALES, MEMORIA_INICIAL, rearmar, simular } from './motor'
 
 const leer = (n: string) => leerEsquema(readFileSync(new URL(`../../ejemplos/${n}.esq.json`, import.meta.url), 'utf8'))
 
@@ -35,5 +35,39 @@ describe('camino del cortocircuito', () => {
   it('sin cortocircuito no se marca nada', () => {
     const r = simular(leer('estrella-triangulo'), ENTRADAS_INICIALES, MEMORIA_INICIAL, 0)
     expect(r.cortocircuitos).toEqual([])
+  })
+})
+
+describe('las protecciones saltan con un cortocircuito al simular', () => {
+  const conCorto = () => {
+    const e = leer('marcha-paro')
+    const km = e.elementos.find((x) => x.hoja === 'potencia' && x.parte === 'contacto_principal')!
+    e.conexiones.push({ id: 'malo', hoja: 'potencia', desde: { elemento: km.id, borne: '2' }, hasta: { elemento: km.id, borne: '4' } })
+    return e
+  }
+  const s1 = { ...ENTRADAS_INICIALES, pulsados: new Set(['S1']) }
+
+  it('al pulsar S1 dispara Q1, el motor se para y el aviso sigue marcando el camino', () => {
+    const r = simular(conCorto(), s1, MEMORIA_INICIAL, 0, true)
+    expect(r.memoria.disparadas?.has('Q1')).toBe(true)
+    expect(r.motores.get('M1')?.gira).toBe(false)
+    expect(r.conexionesConTension.has('malo')).toBe(false)
+    const c = r.cortocircuitos.find((x) => x.disparo === 'Q1')!
+    expect(c.conexiones).toContain('malo')
+  })
+
+  it('Q1 sigue disparado en los pasos siguientes y al rearmarlo vuelve a saltar si el corto sigue', () => {
+    const e = conCorto()
+    let r = simular(e, s1, MEMORIA_INICIAL, 0, true)
+    r = simular(e, ENTRADAS_INICIALES, r.memoria, 1, true)
+    expect(r.memoria.disparadas?.has('Q1')).toBe(true)
+    r = simular(e, s1, rearmar(r.memoria, 'Q1'), 2, true)
+    expect(r.memoria.disparadas?.has('Q1')).toBe(true)
+  })
+
+  it('al editar no dispara nada: solo se avisa', () => {
+    const r = simular(conCorto(), s1, MEMORIA_INICIAL, 0)
+    expect(r.memoria.disparadas).toBeUndefined()
+    expect(r.cortocircuitos).toHaveLength(1)
   })
 })

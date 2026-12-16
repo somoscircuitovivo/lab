@@ -15,6 +15,7 @@ import {
   colocarPlantilla,
   conectar,
   esquemaVacio,
+  motivoSinCable,
   moverElemento,
   nombreFichero,
   partesAdicionales,
@@ -23,10 +24,13 @@ import {
 } from './editor/acciones'
 import { IconoPieza } from './simbolos/IconoPieza'
 import { COLOR_CONDUCTOR, NOMBRE_CONDUCTOR, type Conductor } from './simulacion/conductores'
+import { useHistorial } from './editor/historial'
 import { Lienzo, type Modo, type Seleccion } from './editor/Lienzo'
-import { esAlimentacion, esMagnetotermico, leerEsquema, type Esquema, type Parte } from './modelo/esquema'
-import { ENTRADAS_INICIALES, MEMORIA_INICIAL, simular, type Entradas } from './simulacion/motor'
-import { aparatosDelCorto, explicarCortocircuito, explicarSimulacion, revisarEsquema } from './simulacion/diagnostico'
+import { zoomEncajado } from './editor/tamano'
+import { ErrorFichero, esAlimentacion, esMagnetotermico, leerEsquema, type Esquema, type Parte } from './modelo/esquema'
+import { ENTRADAS_INICIALES, MEMORIA_INICIAL, rearmar, simular, type Entradas } from './simulacion/motor'
+import { aparatosDelCorto, explicarCortocircuito, textoDisparo, explicarSimulacion, revisarEsquema } from './simulacion/diagnostico'
+import { puentesNeutroTierra, textoPuenteNeutroTierra } from './simulacion/avisos'
 
 const EJEMPLOS: Record<string, string> = { 'Marcha-paro': marchaParo, 'Inversión de giro': inversionGiro, 'Estrella-triángulo': estrellaTriangulo }
 const CLAVE_GUARDADO = 'circuitovivo-lab:esquema'
@@ -116,7 +120,8 @@ function Leyenda() {
 }
 
 export default function App() {
-  const [esquema, setEsquema] = useState<Esquema>(cargarInicial)
+  const historial = useHistorial<Esquema>(cargarInicial)
+  const { valor: esquema, set: setEsquema, deshacer, rehacer } = historial
   const [hoja, setHoja] = useState('mando')
   const [vista, setVista] = useState<'multifilar' | 'unifilar'>('multifilar')
   const [dividido, setDividido] = useState(true)
@@ -129,12 +134,22 @@ export default function App() {
     setPlegado(si)
     guardarPreferencia(CLAVE_PLEGADO, si ? 'si' : 'no')
   }
+  // Zoom de cada hoja. Al abrir un esquema o cambiar de vista, cada hoja se encaja a lo ancho de su panel.
   const [zoom, setZoom] = useState<Record<string, number>>({})
+  const [anchos, setAnchos] = useState<Record<string, number>>({})
+  const paneles = useRef<HTMLDivElement>(null)
   const [modo, setModo] = useState<Modo>('editar')
   const [entradas, setEntradas] = useState<Entradas>(ENTRADAS_INICIALES)
   const [seleccion, setSeleccion] = useState<Seleccion | null>(null)
   const [pendiente, setPendiente] = useState<Pendiente | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ resumen: string; detalles: string[] } | null>(null)
+  // Aviso breve que se borra solo (por ejemplo, un cable que no se puede tender).
+  const [aviso, setAviso] = useState<string | null>(null)
+  useEffect(() => {
+    if (!aviso) return
+    const t = setTimeout(() => setAviso(null), 4000)
+    return () => clearTimeout(t)
+  }, [aviso])
   const [t, setT] = useState(0)
   const memoria = useRef(MEMORIA_INICIAL)
   const inicio = useRef(performance.now())
@@ -154,7 +169,8 @@ export default function App() {
   }, [modo])
 
   const resultado = useMemo(() => {
-    const r = simular(esquema, modo === 'simular' ? entradas : ENTRADAS_INICIALES, modo === 'simular' ? memoria.current : MEMORIA_INICIAL, t)
+    // Al simular, un cortocircuito hace saltar la protección de su camino; al editar solo se avisa.
+    const r = simular(esquema, modo === 'simular' ? entradas : ENTRADAS_INICIALES, modo === 'simular' ? memoria.current : MEMORIA_INICIAL, t, modo === 'simular')
     if (modo === 'simular') memoria.current = r.memoria
     return r
   }, [esquema, entradas, modo, t])
@@ -162,8 +178,17 @@ export default function App() {
   // Teclado: Supr borra la selección
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
-      if (modo !== 'editar' || !seleccion) return
-      if ((e.target as HTMLElement).tagName === 'INPUT') return
+      if (modo !== 'editar') return
+      const t = (e.target as HTMLElement).tagName
+      if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA') return
+      // Ctrl+Z deshace; Ctrl+Y o Ctrl+Mayús+Z rehace (Cmd en Mac).
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z' || e.key === 'y' || e.key === 'Y')) {
+        e.preventDefault()
+        if (e.key.toLowerCase() === 'y' || e.shiftKey) rehacer()
+        else deshacer()
+        return
+      }
+      if (!seleccion) return
       if (e.key === 'Delete' || e.key === 'Backspace') {
         setEsquema((s) => (seleccion.tipo === 'elemento' ? borrarElemento(s, seleccion.id) : borrarConexion(s, seleccion.id)))
         setSeleccion(null)
@@ -172,11 +197,35 @@ export default function App() {
     }
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
-  }, [modo, seleccion])
+  }, [modo, seleccion, deshacer, rehacer, setEsquema])
 
   const tipoHoja = esquema.hojas.find((h) => h.id === hoja)?.tipo ?? 'mando'
   // Mando y potencia a la vez (dividido) o una sola hoja. La hoja activa es la del último panel tocado.
   const hojasVisibles = dividido ? esquema.hojas : esquema.hojas.filter((h) => h.id === hoja)
+
+  // Ancho útil de cada panel, para poder encajar la hoja entera.
+  useEffect(() => {
+    const cont = paneles.current
+    if (!cont) return
+    const obs = new ResizeObserver((medidas) =>
+      setAnchos((a) => {
+        const n = { ...a }
+        for (const m of medidas) n[(m.target as HTMLElement).dataset.hoja!] = Math.floor(m.contentRect.width)
+        return n
+      }),
+    )
+    cont.querySelectorAll<HTMLElement>('.panel-lienzo[data-hoja]').forEach((el) => obs.observe(el))
+    return () => obs.disconnect()
+  }, [dividido, hoja])
+  // Al abrir otro esquema, cada hoja vuelve a encajarse (se compara en el render, como recomienda React).
+  const [hojasPrevias, setHojasPrevias] = useState(esquema.hojas)
+  if (hojasPrevias !== esquema.hojas) {
+    setHojasPrevias(esquema.hojas)
+    setZoom({})
+  }
+  // Una hoja sin zoom se encaja una sola vez; después no cambia al editar, para no mover el lienzo bajo el ratón.
+  const sinZoom = hojasVisibles.filter((h) => zoom[h.id] === undefined && anchos[h.id])
+  if (sinZoom.length) setZoom((zz) => ({ ...zz, ...Object.fromEntries(sinZoom.map((h) => [h.id, zoomEncajado(esquema, h.id, anchos[h.id], ZOOM_MIN)])) }))
   const cableSel = seleccion?.tipo === 'conexion' ? esquema.conexiones.find((c) => c.id === seleccion.id) : undefined
   const elementoSel = seleccion?.tipo === 'elemento' ? esquema.elementos.find((e) => e.id === seleccion.id) : undefined
   const compSel = elementoSel && esquema.componentes.find((c) => c.id === elementoSel.componente)
@@ -190,7 +239,7 @@ export default function App() {
       setError(null)
       setSeleccion(null)
     } catch (e) {
-      setError((e as Error).message)
+      setError(e instanceof ErrorFichero ? { resumen: e.resumen, detalles: e.detalles } : { resumen: (e as Error).message, detalles: [] })
     }
   }
 
@@ -219,7 +268,7 @@ export default function App() {
   }
 
   const avisos = useMemo(() => revisarEsquema(esquema), [esquema])
-  const explicaciones = modo === 'simular' ? explicarSimulacion(esquema, entradas, resultado) : []
+  const explicaciones = modo === 'simular' ? explicarSimulacion(esquema, resultado.entradas, resultado) : []
   const excitados = esquema.componentes.filter((c) => resultado.accionados.has(c.id) || resultado.memoria.excitados.has(c.id))
 
   return (
@@ -231,8 +280,14 @@ export default function App() {
             Circuito Vivo <span className="cv-resaltado">Lab</span>
           </h1>
         </div>
-        <input className="titulo" value={esquema.meta.titulo} onChange={(e) => setEsquema({ ...esquema, meta: { ...esquema.meta, titulo: e.target.value } })} aria-label="Título del esquema" />
+        <input className="titulo" value={esquema.meta.titulo} onChange={(e) => setEsquema({ ...esquema, meta: { ...esquema.meta, titulo: e.target.value } }, 'titulo')} aria-label="Título del esquema" />
         <div className="acciones">
+          <button onClick={deshacer} disabled={!historial.puedeDeshacer || modo !== 'editar'} title="Deshacer (Ctrl+Z)" aria-label="Deshacer">
+            ↶
+          </button>
+          <button onClick={rehacer} disabled={!historial.puedeRehacer || modo !== 'editar'} title="Rehacer (Ctrl+Y)" aria-label="Rehacer">
+            ↷
+          </button>
           <button onClick={() => confirm('¿Empezar un esquema nuevo? Se perderá el actual si no lo has guardado.') && setEsquema(esquemaVacio())}>Nuevo</button>
           <label className="boton">
             Abrir
@@ -258,7 +313,12 @@ export default function App() {
       <div className="franja" />
 
       <nav className="hojas">
-        <button className={dividido ? 'activo' : ''} onClick={() => setDividido(true)} title="Mando y potencia a la vez, una al lado de la otra">
+        <button className={dividido ? 'activo' : ''} onClick={() => {
+            setDividido(true)
+            setZoom({})
+            setAnchos({})
+          }}
+          title="Mando y potencia a la vez, una al lado de la otra">
           Las dos hojas
         </button>
         {esquema.hojas.map((h) => (
@@ -268,6 +328,8 @@ export default function App() {
             onClick={() => {
               setDividido(false)
               setHoja(h.id)
+              setZoom({})
+              setAnchos({})
             }}
           >
             {h.nombre}
@@ -287,9 +349,24 @@ export default function App() {
       </nav>
 
       {error && (
-        <p className="error" onClick={() => setError(null)}>
-          {error}
-        </p>
+        <div className="error error-fichero" role="alert">
+          <p>
+            {error.resumen}{' '}
+            <button className="cerrar" onClick={() => setError(null)} aria-label="Cerrar el aviso">
+              ×
+            </button>
+          </p>
+          {error.detalles.length > 0 && (
+            <details>
+              <summary>Ver detalles ({error.detalles.length})</summary>
+              <ul>
+                {error.detalles.map((d, i) => (
+                  <li key={i}>{d}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
       )}
 
       <div className="cuerpo">
@@ -394,11 +471,11 @@ export default function App() {
                   <h3>Propiedades</h3>
                   <label>
                     Referencia
-                    <input value={compSel.etiqueta ?? ''} onChange={(e) => setEsquema(renombrarComponente(esquema, compSel.id, e.target.value))} />
+                    <input value={compSel.etiqueta ?? ''} onChange={(e) => setEsquema(renombrarComponente(esquema, compSel.id, e.target.value), `ref:${compSel.id}`)} />
                   </label>
                   <label>
                     Descripción
-                    <input value={compSel.descripcion ?? ''} onChange={(e) => setEsquema({ ...esquema, componentes: esquema.componentes.map((c) => (c.id === compSel.id ? { ...c, descripcion: e.target.value } : c)) })} />
+                    <input value={compSel.descripcion ?? ''} onChange={(e) => setEsquema({ ...esquema, componentes: esquema.componentes.map((c) => (c.id === compSel.id ? { ...c, descripcion: e.target.value } : c)) }, `desc:${compSel.id}`)} />
                   </label>
                   {compSel.tipo === 'temporizador_conexion' && (
                     <label>
@@ -465,6 +542,11 @@ export default function App() {
                 {[...entradas.magnetotermicosAbiertos].map((id) => (
                   <li key={id}>{id}: magnetotérmico abierto</li>
                 ))}
+                {[...(resultado.memoria.disparadas?.keys() ?? [])].map((id) => (
+                  <li key={`d-${id}`}>
+                    {esquema.componentes.find((c) => c.id === id)?.etiqueta ?? id}: {esMagnetotermico(esquema.componentes.find((c) => c.id === id)?.tipo) ? 'ha disparado por cortocircuito' : 'fundido por cortocircuito'}
+                  </li>
+                ))}
               </ul>
               {explicaciones.length > 0 && (
                 <>
@@ -507,17 +589,23 @@ export default function App() {
         )}
 
         <main className="zona-lienzo">
+          {puentesNeutroTierra(esquema, entradas, resultado.accionados).map((h) => (
+            <p key={`npe-${h}`} className="aviso-info" role="status">
+              ℹ {textoPuenteNeutroTierra(esquema.hojas.find((x) => x.id === h)?.nombre ?? h)}
+            </p>
+          ))}
           {resultado.cortocircuitos.map((c, i) => {
             const aparatos = aparatosDelCorto(esquema, c.elementos)
             return (
               <p key={i} className="error aviso-corto" role="alert">
                 ⚠ {conRefs(explicarCortocircuito(c.descripcion, esquema.hojas.find((h) => h.id === c.hoja)?.nombre ?? c.hoja))}{' '}
                 {aparatos ? <>El camino del cortocircuito está en rojo: pasa por {conRefs(aparatos)}. Busca ahí el cable mal puesto.</> : 'El cable del cortocircuito está marcado en rojo.'}
+                {c.disparo && <> {conRefs(textoDisparo(esquema, c.disparo))}</>}
                 {!dividido && c.hoja !== hoja && <button onClick={() => setHoja(c.hoja)}>Ver {esquema.hojas.find((h) => h.id === c.hoja)?.nombre ?? c.hoja}</button>}
               </p>
             )
           })}
-          <div className={`paneles${dividido ? ' dividido' : ''}`}>
+          <div ref={paneles} className={`paneles${dividido ? ' dividido' : ''}`}>
             {hojasVisibles.map((h) => {
               const z = zoom[h.id] ?? (dividido ? 0.8 : 1)
               const cambiarZoom = (n: number) => setZoom((zz) => ({ ...zz, [h.id]: Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(n * 10) / 10)) }))
@@ -535,9 +623,15 @@ export default function App() {
                       <button onClick={() => cambiarZoom(z + 0.1)} disabled={z >= ZOOM_MAX} title="Ampliar" aria-label="Ampliar">
                         +
                       </button>
+                      <button
+                        onClick={() => anchos[h.id] && setZoom((zz) => ({ ...zz, [h.id]: zoomEncajado(esquema, h.id, anchos[h.id], ZOOM_MIN) }))}
+                        title="Ver la hoja entera a lo ancho del panel"
+                      >
+                        Encajar
+                      </button>
                     </div>
                   </div>
-                  <div className="panel-lienzo">
+                  <div className="panel-lienzo" data-hoja={h.id}>
                     <Lienzo
                       esquema={esquema}
                       hoja={h.id}
@@ -561,10 +655,20 @@ export default function App() {
                       }}
                       onMover={(id, x, y) => setEsquema((s) => moverElemento(s, id, x, y))}
                       onRecorrido={(id, puntos) => setEsquema((s) => cambiarRecorrido(s, id, puntos))}
-                      onConectar={(a, b) => setEsquema((s) => conectar(s, h.id, a, b))}
+                      onConectar={(a, b) => {
+                        const motivo = motivoSinCable(esquema, a, b)
+                        if (motivo) setAviso(motivo)
+                        else setEsquema((s) => conectar(s, h.id, a, b))
+                      }}
                       onSeleccionar={setSeleccion}
                       onPulsar={(id, ap) => setEntradas((e) => ({ ...e, pulsados: alternar(e.pulsados, id, ap) }))}
                       onConmutar={(id) => {
+                        // Una protección disparada se rearma con un clic (el magnetotérmico se cierra, el fusible se cambia).
+                        if (memoria.current.disparadas?.has(id)) {
+                          memoria.current = rearmar(memoria.current, id)
+                          setEntradas((e) => ({ ...e }))
+                          return
+                        }
                         const tipo = esquema.componentes.find((c) => c.id === id)?.tipo
                         setEntradas((e) =>
                           tipo === 'interruptor'
@@ -582,6 +686,11 @@ export default function App() {
           </div>
         </main>
       </div>
+      {aviso && (
+        <p className="aviso-breve" role="status" onClick={() => setAviso(null)}>
+          {aviso}
+        </p>
+      )}
       <footer>
         Software libre GPL-3.0 · Símbolos CC-BY-SA 4.0 · <a href="https://github.com/somoscircuitovivo/lab">Código fuente</a> · Logotipo y marca © Circuito Vivo
       </footer>
