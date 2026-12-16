@@ -15,6 +15,7 @@ import {
   colocarPlantilla,
   conectar,
   esquemaVacio,
+  motivoSinCable,
   moverElemento,
   nombreFichero,
   partesAdicionales,
@@ -141,6 +142,13 @@ export default function App() {
   const [seleccion, setSeleccion] = useState<Seleccion | null>(null)
   const [pendiente, setPendiente] = useState<Pendiente | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // Aviso breve que se borra solo (por ejemplo, un cable que no se puede tender).
+  const [aviso, setAviso] = useState<string | null>(null)
+  useEffect(() => {
+    if (!aviso) return
+    const t = setTimeout(() => setAviso(null), 4000)
+    return () => clearTimeout(t)
+  }, [aviso])
   const [t, setT] = useState(0)
   const memoria = useRef(MEMORIA_INICIAL)
   const inicio = useRef(performance.now())
@@ -626,7 +634,11 @@ export default function App() {
                       }}
                       onMover={(id, x, y) => setEsquema((s) => moverElemento(s, id, x, y))}
                       onRecorrido={(id, puntos) => setEsquema((s) => cambiarRecorrido(s, id, puntos))}
-                      onConectar={(a, b) => setEsquema((s) => conectar(s, h.id, a, b))}
+                      onConectar={(a, b) => {
+                        const motivo = motivoSinCable(esquema, a, b)
+                        if (motivo) setAviso(motivo)
+                        else setEsquema((s) => conectar(s, h.id, a, b))
+                      }}
                       onSeleccionar={setSeleccion}
                       onPulsar={(id, ap) => setEntradas((e) => ({ ...e, pulsados: alternar(e.pulsados, id, ap) }))}
                       onConmutar={(id) => {
@@ -653,6 +665,11 @@ export default function App() {
           </div>
         </main>
       </div>
+      {aviso && (
+        <p className="aviso-breve" role="status" onClick={() => setAviso(null)}>
+          {aviso}
+        </p>
+      )}
       <footer>
         Software libre GPL-3.0 · Símbolos CC-BY-SA 4.0 · <a href="https://github.com/somoscircuitovivo/lab">Código fuente</a> · Logotipo y marca © Circuito Vivo
       </footer>
