@@ -24,6 +24,7 @@ import {
 import { IconoPieza } from './simbolos/IconoPieza'
 import { COLOR_CONDUCTOR, NOMBRE_CONDUCTOR, type Conductor } from './simulacion/conductores'
 import { Lienzo, type Modo, type Seleccion } from './editor/Lienzo'
+import { zoomEncajado } from './editor/tamano'
 import { esAlimentacion, esMagnetotermico, leerEsquema, type Esquema, type Parte } from './modelo/esquema'
 import { ENTRADAS_INICIALES, MEMORIA_INICIAL, simular, type Entradas } from './simulacion/motor'
 import { aparatosDelCorto, explicarCortocircuito, explicarSimulacion, revisarEsquema } from './simulacion/diagnostico'
@@ -129,7 +130,10 @@ export default function App() {
     setPlegado(si)
     guardarPreferencia(CLAVE_PLEGADO, si ? 'si' : 'no')
   }
+  // Zoom de cada hoja. Al abrir un esquema o cambiar de vista, cada hoja se encaja a lo ancho de su panel.
   const [zoom, setZoom] = useState<Record<string, number>>({})
+  const [anchos, setAnchos] = useState<Record<string, number>>({})
+  const paneles = useRef<HTMLDivElement>(null)
   const [modo, setModo] = useState<Modo>('editar')
   const [entradas, setEntradas] = useState<Entradas>(ENTRADAS_INICIALES)
   const [seleccion, setSeleccion] = useState<Seleccion | null>(null)
@@ -177,6 +181,30 @@ export default function App() {
   const tipoHoja = esquema.hojas.find((h) => h.id === hoja)?.tipo ?? 'mando'
   // Mando y potencia a la vez (dividido) o una sola hoja. La hoja activa es la del último panel tocado.
   const hojasVisibles = dividido ? esquema.hojas : esquema.hojas.filter((h) => h.id === hoja)
+
+  // Ancho útil de cada panel, para poder encajar la hoja entera.
+  useEffect(() => {
+    const cont = paneles.current
+    if (!cont) return
+    const obs = new ResizeObserver((medidas) =>
+      setAnchos((a) => {
+        const n = { ...a }
+        for (const m of medidas) n[(m.target as HTMLElement).dataset.hoja!] = Math.floor(m.contentRect.width)
+        return n
+      }),
+    )
+    cont.querySelectorAll<HTMLElement>('.panel-lienzo[data-hoja]').forEach((el) => obs.observe(el))
+    return () => obs.disconnect()
+  }, [dividido, hoja])
+  // Al abrir otro esquema, cada hoja vuelve a encajarse (se compara en el render, como recomienda React).
+  const [hojasPrevias, setHojasPrevias] = useState(esquema.hojas)
+  if (hojasPrevias !== esquema.hojas) {
+    setHojasPrevias(esquema.hojas)
+    setZoom({})
+  }
+  // Una hoja sin zoom se encaja una sola vez; después no cambia al editar, para no mover el lienzo bajo el ratón.
+  const sinZoom = hojasVisibles.filter((h) => zoom[h.id] === undefined && anchos[h.id])
+  if (sinZoom.length) setZoom((zz) => ({ ...zz, ...Object.fromEntries(sinZoom.map((h) => [h.id, zoomEncajado(esquema, h.id, anchos[h.id], ZOOM_MIN)])) }))
   const cableSel = seleccion?.tipo === 'conexion' ? esquema.conexiones.find((c) => c.id === seleccion.id) : undefined
   const elementoSel = seleccion?.tipo === 'elemento' ? esquema.elementos.find((e) => e.id === seleccion.id) : undefined
   const compSel = elementoSel && esquema.componentes.find((c) => c.id === elementoSel.componente)
@@ -258,7 +286,12 @@ export default function App() {
       <div className="franja" />
 
       <nav className="hojas">
-        <button className={dividido ? 'activo' : ''} onClick={() => setDividido(true)} title="Mando y potencia a la vez, una al lado de la otra">
+        <button className={dividido ? 'activo' : ''} onClick={() => {
+            setDividido(true)
+            setZoom({})
+            setAnchos({})
+          }}
+          title="Mando y potencia a la vez, una al lado de la otra">
           Las dos hojas
         </button>
         {esquema.hojas.map((h) => (
@@ -268,6 +301,8 @@ export default function App() {
             onClick={() => {
               setDividido(false)
               setHoja(h.id)
+              setZoom({})
+              setAnchos({})
             }}
           >
             {h.nombre}
@@ -517,7 +552,7 @@ export default function App() {
               </p>
             )
           })}
-          <div className={`paneles${dividido ? ' dividido' : ''}`}>
+          <div ref={paneles} className={`paneles${dividido ? ' dividido' : ''}`}>
             {hojasVisibles.map((h) => {
               const z = zoom[h.id] ?? (dividido ? 0.8 : 1)
               const cambiarZoom = (n: number) => setZoom((zz) => ({ ...zz, [h.id]: Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(n * 10) / 10)) }))
@@ -535,9 +570,15 @@ export default function App() {
                       <button onClick={() => cambiarZoom(z + 0.1)} disabled={z >= ZOOM_MAX} title="Ampliar" aria-label="Ampliar">
                         +
                       </button>
+                      <button
+                        onClick={() => anchos[h.id] && setZoom((zz) => ({ ...zz, [h.id]: zoomEncajado(esquema, h.id, anchos[h.id], ZOOM_MIN) }))}
+                        title="Ver la hoja entera a lo ancho del panel"
+                      >
+                        Encajar
+                      </button>
                     </div>
                   </div>
-                  <div className="panel-lienzo">
+                  <div className="panel-lienzo" data-hoja={h.id}>
                     <Lienzo
                       esquema={esquema}
                       hoja={h.id}
