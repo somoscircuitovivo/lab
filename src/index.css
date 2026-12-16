@@ -89,6 +89,10 @@ aside.plegado .plegar { position: static; }
   background: var(--cv-error-fondo); color: var(--cv-texto); border-left: 4px solid var(--cv-error); border-radius: var(--cv-radio-sm);
   padding: var(--cv-esp-3) var(--cv-esp-4); white-space: pre-line; margin: var(--cv-esp-2) 0; font-size: var(--cv-fs-sm);
 }
+.error-fichero p { margin: 0; display: flex; gap: var(--cv-esp-3); align-items: baseline; }
+.error-fichero .cerrar { margin-left: auto; padding: 0 8px; }
+.error-fichero details { margin-top: var(--cv-esp-2); color: var(--cv-texto-tenue); }
+.error-fichero ul { margin: var(--cv-esp-1, 4px) 0 0; padding-left: 1.2rem; }
 footer { font-size: var(--cv-fs-xs); padding: var(--cv-esp-2) var(--cv-esp-4); color: var(--cv-texto-tenue); background: var(--cv-fondo); border-top: 1px solid var(--cv-borde); }
 
 /* Lienzo */
