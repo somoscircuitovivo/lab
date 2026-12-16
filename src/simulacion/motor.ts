@@ -19,6 +19,17 @@ export interface Entradas {
   magnetotermicosAbiertos: ReadonlySet<string>
   /** Relés térmicos disparados. */
   termicosDisparados: ReadonlySet<string>
+  /** Fusibles fundidos (por un cortocircuito). */
+  fusiblesFundidos?: ReadonlySet<string>
+}
+
+export type Cortocircuito = {
+  hoja: string
+  descripcion: string
+  conexiones: string[]
+  elementos: string[]
+  /** Protección que ha disparado (magnetotérmico) o se ha fundido (fusible) por este cortocircuito. */
+  disparo?: string
 }
 
 /** Memoria entre pasos de simulación. */
@@ -27,6 +38,8 @@ export interface Memoria {
   excitados: ReadonlySet<string>
   /** Instante (s) en que se excitó cada temporizador. */
   excitadoDesde: ReadonlyMap<string, number>
+  /** Protecciones que han saltado por un cortocircuito, con el cortocircuito. Siguen así hasta rearmarlas. */
+  disparadas?: ReadonlyMap<string, Cortocircuito>
 }
 
 export const MEMORIA_INICIAL: Memoria = { excitados: new Set(), excitadoDesde: new Map() }
@@ -58,7 +71,9 @@ export interface Resultado {
   /** Conexiones con tensión (unidas a una fase). */
   conexionesConTension: Set<string>
   /** Hojas donde hay un cortocircuito, con descripción. */
-  cortocircuitos: { hoja: string; descripcion: string; conexiones: string[]; elementos: string[] }[]
+  cortocircuitos: Cortocircuito[]
+  /** Entradas con las protecciones disparadas ya aplicadas: las que ve el circuito. */
+  entradas: Entradas
   /** El circuito no se estabiliza (relé que vibra). */
   oscila: boolean
 }
@@ -94,10 +109,11 @@ export function paresConductores(esq: Esquema, el: Elemento, tipo: string, ent: 
   }
   switch (el.parte) {
     case 'fusible':
-      return pares()
+      return ent.fusiblesFundidos?.has(c) ? [] : pares()
     case 'polos':
       if (esMagnetotermico(tipo)) return ent.magnetotermicosAbiertos.has(c) ? [] : pares()
-      return pares() // polos del relé térmico y fusibles: siempre conducen
+      if (tipo === 'fusible') return ent.fusiblesFundidos?.has(c) ? [] : pares()
+      return pares() // polos del relé térmico: siempre conducen
     case 'contacto_principal':
       return accionados.has(c) ? pares() : []
     case 'contacto_na': {
@@ -172,10 +188,8 @@ function cargasConTension(esq: Esquema, a: Analisis): Set<string> {
   return r
 }
 
-/**
- * Calcula un paso de simulación en el instante `t` (segundos).
- */
-export function simular(esq: Esquema, ent: Entradas, memoria: Memoria, t: number): Resultado {
+/** Un paso de simulación con unas entradas ya decididas. */
+function paso(esq: Esquema, ent: Entradas, memoria: Memoria, t: number): Resultado {
   const componentes = new Map(esq.componentes.map((c) => [c.id, c]))
   const elementos = new Map(esq.elementos.map((e) => [e.id, e]))
   let excitados = new Set(memoria.excitados)
@@ -283,6 +297,7 @@ export function simular(esq: Esquema, ent: Entradas, memoria: Memoria, t: number
   }
 
   return {
+    entradas: ent,
     memoria: { excitados, excitadoDesde },
     accionados,
     cargasExcitadas: cargas,
@@ -291,4 +306,56 @@ export function simular(esq: Esquema, ent: Entradas, memoria: Memoria, t: number
     cortocircuitos,
     oscila,
   }
+}
+
+/** La protección (magnetotérmico o fusible) más cercana a la alimentación en el camino de un cortocircuito. */
+export function proteccionEnCamino(esq: Esquema, elementos: string[]): string | null {
+  for (const id of elementos) {
+    const el = esq.elementos.find((e) => e.id === id)
+    const tipo = el && esq.componentes.find((c) => c.id === el.componente)?.tipo
+    if (!el || !tipo) continue
+    if (el.parte === 'fusible' || (el.parte === 'polos' && (tipo === 'fusible' || esMagnetotermico(tipo)))) return el.componente
+  }
+  return null
+}
+
+/** Entradas con las protecciones disparadas: magnetotérmicos abiertos y fusibles fundidos. */
+function conDisparos(esq: Esquema, ent: Entradas, disparadas: ReadonlyMap<string, Cortocircuito>): Entradas {
+  if (!disparadas.size) return ent
+  const magneto = new Set(ent.magnetotermicosAbiertos)
+  const fundidos = new Set(ent.fusiblesFundidos ?? [])
+  for (const id of disparadas.keys()) {
+    if (esMagnetotermico(esq.componentes.find((c) => c.id === id)?.tipo)) magneto.add(id)
+    else fundidos.add(id)
+  }
+  return { ...ent, magnetotermicosAbiertos: magneto, fusiblesFundidos: fundidos }
+}
+
+/**
+ * Calcula un paso de simulación en el instante `t` (segundos).
+ * Con `proteger`, un cortocircuito hace saltar la protección de su camino (magnetotérmico o fusible),
+ * que queda disparada en la memoria hasta que se rearme.
+ */
+export function simular(esq: Esquema, ent: Entradas, memoria: Memoria, t: number, proteger = false): Resultado {
+  const disparadas = new Map(memoria.disparadas ?? [])
+  let r = paso(esq, conDisparos(esq, ent, disparadas), memoria, t)
+  for (let i = 0; proteger && i < 6; i++) {
+    const corto = r.cortocircuitos.find((c) => {
+      const p = proteccionEnCamino(esq, c.elementos)
+      return p && !disparadas.has(p)
+    })
+    if (!corto) break
+    disparadas.set(proteccionEnCamino(esq, corto.elementos)!, { ...corto, disparo: proteccionEnCamino(esq, corto.elementos)! })
+    r = paso(esq, conDisparos(esq, ent, disparadas), memoria, t)
+  }
+  if (!disparadas.size) return r
+  return { ...r, cortocircuitos: [...disparadas.values(), ...r.cortocircuitos], memoria: { ...r.memoria, disparadas } }
+}
+
+/** Memoria con una protección rearmada (vuelta a cerrar o fusible cambiado). */
+export function rearmar(memoria: Memoria, componente: string): Memoria {
+  if (!memoria.disparadas?.has(componente)) return memoria
+  const disparadas = new Map(memoria.disparadas)
+  disparadas.delete(componente)
+  return { ...memoria, disparadas }
 }

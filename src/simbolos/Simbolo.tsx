@@ -85,6 +85,17 @@ function Accionamiento({ tipo, parte }: { tipo: TipoComponente; parte: Parte }) 
   }
 }
 
+/** Fusible fundido: el filamento roto, con un hueco en medio. */
+function Fundido() {
+  return (
+    <>
+      <line x1={0} y1={H * 0.25} x2={0} y2={H * 0.42} />
+      <line x1={0} y1={H * 0.58} x2={0} y2={H * 0.75} />
+      <path d={`M-4 ${H * 0.45} l3 3 l-3 3 M4 ${H * 0.45} l-3 3 l3 3`} fill="none" />
+    </>
+  )
+}
+
 function Etiqueta({ texto, x = -28, y = H / 2 }: { texto: string; x?: number; y?: number }) {
   return (
     <text x={x} y={y + 4} textAnchor="end" className="etiqueta">
@@ -179,7 +190,7 @@ export function Simbolo(p: PropsSimbolo) {
         <>
           <line x1={0} y1={0} x2={0} y2={H} />
           <rect x={-6} y={H * 0.25} width={12} height={H * 0.5} fill="var(--fondo)" />
-          <line x1={0} y1={H * 0.25} x2={0} y2={H * 0.75} />
+          {p.cerrado === false ? <Fundido /> : <line x1={0} y1={H * 0.25} x2={0} y2={H * 0.75} />}
           <Etiqueta texto={p.etiqueta} x={-12} />
           <Bornes bornes={p.bornes} posiciones={[[0, 0], [0, H]]} />
         </>
@@ -233,7 +244,7 @@ export function Simbolo(p: PropsSimbolo) {
                 <>
                   <line x1={0} y1={0} x2={0} y2={H} />
                   <rect x={-6} y={H * 0.25} width={12} height={H * 0.5} fill="var(--fondo)" />
-                  <line x1={0} y1={H * 0.25} x2={0} y2={H * 0.75} />
+                  {p.cerrado === false ? <Fundido /> : <line x1={0} y1={H * 0.25} x2={0} y2={H * 0.75} />}
                 </>
               ) : p.tipo === 'rele_termico' ? (
                 <>
