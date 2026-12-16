@@ -1,7 +1,7 @@
 // Diagnóstico explicado: avisos del esquema y el porqué de lo que no funciona, en lenguaje de aula.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { bornesDeElemento, type Componente, type Elemento, type Esquema } from '../modelo/esquema'
+import { bornesDeElemento, esAlimentacion, type Componente, type Elemento, type Esquema } from '../modelo/esquema'
 import { analizar, FASES, nodo, paresConductores, tieneFase, type Entradas, type Resultado } from './motor'
 
 export interface Aviso {
@@ -258,6 +258,20 @@ export function explicarCortocircuito(descripcion: string, nombreHoja: string): 
     return `Derivación a tierra en ${nombreHoja}: una fase toca el conductor de protección (PE). En una instalación real saltaría el diferencial. Revisa los cables verde-amarillo.`
   const fases = descripcion.replace('Cortocircuito entre ', '').split(' y ')
   if (fases.includes('N'))
-    return `Cortocircuito en ${nombreHoja}: la fase llega al neutro sin pasar por ninguna bobina ni piloto. Revisa el último cable que has puesto.`
-  return `Cortocircuito entre ${fases.join(' y ')} en ${nombreHoja}: dos fases se tocan. Suele pasar al activar a la vez los dos contactores de una inversión de giro sin enclavamiento.`
+    return `Cortocircuito en ${nombreHoja}: la fase llega al neutro sin pasar por ninguna bobina ni piloto.`
+  return `Cortocircuito entre ${fases.join(' y ')} en ${nombreHoja}: dos fases se tocan sin pasar por ninguna carga. Pasa, por ejemplo, si se activan a la vez los dos contactores de una inversión de giro sin enclavamiento.`
+}
+
+/** Aparatos por los que pasa un cortocircuito, sin contar la alimentación: "-KM1 y -KM2". */
+export function aparatosDelCorto(esq: Esquema, elementos: string[]): string {
+  const refs: string[] = []
+  for (const id of elementos) {
+    const el = esq.elementos.find((e) => e.id === id)
+    const c = el && esq.componentes.find((x) => x.id === el.componente)
+    if (!c || esAlimentacion(c.tipo)) continue
+    const r = ref(c, c.id)
+    if (!refs.includes(r)) refs.push(r)
+  }
+  if (refs.length <= 1) return refs.join('')
+  return `${refs.slice(0, -1).join(', ')} y ${refs[refs.length - 1]}`
 }

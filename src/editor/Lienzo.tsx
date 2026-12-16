@@ -89,6 +89,9 @@ export function Lienzo(p: Props) {
   const conexiones = p.esquema.conexiones.filter((c) => c.hoja === p.hoja)
   const comps = new Map(p.esquema.componentes.map((c) => [c.id, c]))
   const editable = p.modo === 'editar' && !p.unifilar
+  // Lo que forma parte de un cortocircuito se pinta en rojo.
+  const cortoCx = new Set(p.resultado.cortocircuitos.flatMap((c) => c.conexiones))
+  const cortoEl = new Set(p.resultado.cortocircuitos.flatMap((c) => c.elementos))
 
   // En unifilar, los cables entre los mismos dos puntos de dos aparatos forman un solo haz.
   const haces = (() => {
@@ -178,10 +181,11 @@ export function Lienzo(p: Props) {
         const tension = p.modo === 'simular' && h.ids.some((id) => p.resultado.conexionesConTension.has(id))
         const tipos = new Set(h.ids.map((id) => conductores.get(id) ?? null))
         const unico = tipos.size === 1 ? [...tipos][0] : null
+        const corto = h.ids.some((id) => cortoCx.has(id))
         return (
           <g key={h.clave}>
-            {tension && <path d={d} className="cable-halo" />}
-            <path d={d} stroke={unico ? COLOR_CONDUCTOR[unico] : undefined} className="cable haz" />
+            {corto ? <path d={d} className="cable-corto-halo" /> : tension && <path d={d} className="cable-halo" />}
+            <path d={d} stroke={unico ? COLOR_CONDUCTOR[unico] : undefined} className={`cable haz${corto ? ' corto' : ''}`} />
             {unico === 'PE' && <path d={d} className="cable-pe-franja" />}
             {h.ids.length > 1 && <path d={marcasConductores(pts, h.ids.length)} className="marcas-haz" />}
           </g>
@@ -200,13 +204,14 @@ export function Lienzo(p: Props) {
         const tension = p.modo === 'simular' && p.resultado.conexionesConTension.has(cx.id)
         const sel = p.seleccion?.tipo === 'conexion' && p.seleccion.id === cx.id
         const conductor = conductores.get(cx.id) ?? null
+        const corto = cortoCx.has(cx.id)
         return (
           <g key={cx.id}>
-            {tension && <path d={d} className="cable-halo" />}
+            {corto ? <path d={d} className="cable-corto-halo" /> : tension && <path d={d} className="cable-halo" />}
             <path
               d={d}
               stroke={conductor ? COLOR_CONDUCTOR[conductor] : undefined}
-              className={`cable${conductor ? '' : ' sin-identificar'}${tension ? ' tension' : ''}${sel ? ' seleccionado' : ''}`}
+              className={`cable${conductor ? '' : ' sin-identificar'}${tension ? ' tension' : ''}${sel ? ' seleccionado' : ''}${corto ? ' corto' : ''}`}
             />
             {conductor === 'PE' && <path d={d} className="cable-pe-franja" />}
             {editable && (
@@ -234,7 +239,7 @@ export function Lienzo(p: Props) {
         const accionable = (['pulsador_na', 'pulsador_nc', 'interruptor', 'rele_termico'].includes(comp.tipo) || esMagnetotermico(comp.tipo)) && el.parte !== 'contacto_principal'
         const motor = p.resultado.motores.get(comp.id)
         return (
-          <g key={el.id} transform={`translate(${el.x * CELDA} ${el.y * CELDA})`} className={`elemento${sel ? ' seleccionado' : ''}${p.modo === 'simular' && accionable ? ' accionable' : ''}`}>
+          <g key={el.id} transform={`translate(${el.x * CELDA} ${el.y * CELDA})`} className={`elemento${sel ? ' seleccionado' : ''}${cortoEl.has(el.id) ? ' corto' : ''}${p.modo === 'simular' && accionable ? ' accionable' : ''}`}>
             <rect
               className="caja"
               x={caja.x * CELDA}
