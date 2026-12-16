@@ -141,7 +141,7 @@ function contactosQueFaltan(
   ent: Entradas,
   res: Resultado,
   inicio: string,
-  objetivo: (s?: Set<string>) => boolean,
+  objetivo: (s: Set<string> | undefined, red: string) => boolean,
 ): { el: Elemento; par: [string, string] }[] | null {
   const tipos = new Map(esq.componentes.map((c) => [c.id, c.tipo]))
   const a = analizar(esq, ent, res.accionados)
@@ -168,7 +168,7 @@ function contactosQueFaltan(
   const cola = [origen]
   while (cola.length) {
     const actual = cola.shift()!
-    if (objetivo(a.fuentes.get(actual))) {
+    if (objetivo(a.fuentes.get(actual), actual)) {
       const camino: { el: Elemento; par: [string, string] }[] = []
       for (let p = previo.get(actual); p; p = previo.get(p.desde)) camino.unshift({ el: p.el, par: p.par })
       return camino
@@ -199,7 +199,7 @@ export function explicarSimulacion(esq: Esquema, ent: Entradas, res: Resultado):
     const [b1, b2] = bornesDeElemento(esq, el)
     const partes: string[] = []
     const lado = (b: string, que: 'fase' | 'neutro') => {
-      const camino = contactosQueFaltan(esq, ent, res, nodo(el.id, b), que === 'fase' ? tieneFase : (s) => !!s?.has('N'))
+      const camino = contactosQueFaltan(esq, ent, res, nodo(el.id, b), que === 'fase' ? (s) => tieneFase(s) : (s) => !!s?.has('N'))
       if (camino === null) return `${b} no llega ${que === 'fase' ? 'a la fase' : 'al neutro'} por ningún camino: falta un cable.`
       if (camino.length === 0) return ''
       return `No le llega ${que === 'fase' ? 'fase' : 'neutro'} a ${b}: ${explicarCamino(esq, res, camino)}`
@@ -228,7 +228,18 @@ export function explicarSimulacion(esq: Esquema, ent: Entradas, res: Resultado):
     sinCable = [...new Set(sinCable)]
     const partes = [...motivos]
     if (sinCable.length) partes.push(`${sinCable.join(', ')} no ${sinCable.length === 1 ? 'llega' : 'llegan'} a la red por ningún camino: falta un cable.`)
-    if (!m.sinFase.length) partes.push('Le llegan fases repetidas: revisa que U, V y W reciban L1, L2 y L3 distintas.')
+    const bornes = bornesDeElemento(esq, el)
+    if (!m.sinFase.length && bornes.length === 6) {
+      const [, , , w2, u2, v2] = bornes
+      const a = analizar(esq, ent, res.accionados)
+      const redV2 = a.redes.buscar(nodo(el.id, v2))
+      const estrella = contactosQueFaltan(esq, ent, res, nodo(el.id, u2), (_, red) => red === redV2)
+      const triangulo = contactosQueFaltan(esq, ent, res, nodo(el.id, w2), (s) => !!s && FASES.some((f) => s.has(f)))
+      partes.push(`U1, V1 y W1 tienen fase, pero ${u2}, ${v2} y ${w2} no cierran los devanados.`)
+      if (estrella?.length) partes.push(`Para la estrella tienen que unirse: ${explicarCamino(esq, res, estrella)}`)
+      if (triangulo?.length) partes.push(`Para el triángulo tienen que recibir fase: ${explicarCamino(esq, res, triangulo)}`)
+      if (estrella === null && triangulo === null) partes.push('No hay ningún camino para unirlos ni para darles fase: faltan cables.')
+    } else if (!m.sinFase.length) partes.push('Le llegan fases repetidas: revisa que U, V y W reciban L1, L2 y L3 distintas.')
     out.push({ componente: el.componente, texto: `${ref(c, el.componente)} parado. ${partes.join(' ')}`.trim() })
   }
   return out

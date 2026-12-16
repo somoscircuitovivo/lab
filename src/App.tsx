@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useMemo, useRef, useState } from 'react'
+import estrellaTriangulo from '../ejemplos/estrella-triangulo.esq.json?raw'
 import inversionGiro from '../ejemplos/inversion-giro.esq.json?raw'
 import marchaParo from '../ejemplos/marcha-paro.esq.json?raw'
 import {
@@ -21,7 +22,7 @@ import { leerEsquema, type Esquema, type Parte } from './modelo/esquema'
 import { ENTRADAS_INICIALES, MEMORIA_INICIAL, simular, type Entradas } from './simulacion/motor'
 import { explicarCortocircuito, explicarSimulacion, revisarEsquema } from './simulacion/diagnostico'
 
-const EJEMPLOS: Record<string, string> = { 'Marcha-paro': marchaParo, 'Inversión de giro': inversionGiro }
+const EJEMPLOS: Record<string, string> = { 'Marcha-paro': marchaParo, 'Inversión de giro': inversionGiro, 'Estrella-triángulo': estrellaTriangulo }
 const CLAVE_GUARDADO = 'circuitovivo-lab:esquema'
 
 type Pendiente = { tipo: 'plantilla'; plantilla: Plantilla } | { tipo: 'parte'; componente: string; parte: Parte; nombre: string }
@@ -283,7 +284,7 @@ export default function App() {
                 ))}
                 {[...resultado.motores].map(([id, m]) => (
                   <li key={id}>
-                    {esquema.componentes.find((c) => c.id === id)?.etiqueta ?? id}: {m.gira ? `gira ${m.sentido === 1 ? 'a derechas' : 'a izquierdas'}` : m.sinFase.length < 3 ? `parado, sin fase en ${m.sinFase.join(', ')}` : 'parado'}
+                    {esquema.componentes.find((c) => c.id === id)?.etiqueta ?? id}: {m.gira ? `gira ${m.sentido === 1 ? 'a derechas' : 'a izquierdas'}${m.conexion ? ` en ${m.conexion === 'estrella' ? 'estrella' : 'triángulo'}` : ''}` : m.sinFase.length < 3 ? `parado, sin fase en ${m.sinFase.join(', ')}` : 'parado'}
                   </li>
                 ))}
                 {[...entradas.termicosDisparados].map((id) => (
@@ -295,7 +296,7 @@ export default function App() {
               </ul>
               {explicaciones.length > 0 && (
                 <>
-                  <h3>¿Por qué no funciona?</h3>
+                  <h3>¿Por qué está en reposo?</h3>
                   <ul className="avisos">
                     {explicaciones.map((x) => (
                       <li key={x.componente} className="cv-aviso">

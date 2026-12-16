@@ -2,7 +2,7 @@
 // Código: GPL-3.0-or-later. Diseño gráfico de los símbolos: CC-BY-SA 4.0, Circuito Vivo.
 
 import type { Parte, TipoComponente } from '../modelo/esquema'
-import { ALTO, CELDA } from './geometria'
+import { ALTO, ALTO_MOTOR_6, CELDA } from './geometria'
 
 const C = CELDA
 const H = ALTO * C
@@ -18,6 +18,8 @@ export interface PropsSimbolo {
   excitado?: boolean
   /** Para el motor: 1, -1 o 0. */
   gira?: 0 | 1 | -1
+  /** Para el motor de 6 bornes: cómo están conectados los devanados ahora. */
+  conexion?: 'estrella' | 'triangulo'
   color?: string
 }
 
@@ -208,6 +210,8 @@ export function Simbolo(p: PropsSimbolo) {
     case 'motor': {
       const r = C * 1.6
       const cy = C * 3
+      const seis = p.bornes.length === 6
+      const abajo = ALTO_MOTOR_6 * C
       return (
         <>
           <line x1={0} y1={0} x2={C * 2 - r * 0.7} y2={cy - r * 0.7} />
@@ -215,14 +219,21 @@ export function Simbolo(p: PropsSimbolo) {
           <line x1={C * 4} y1={0} x2={C * 2 + r * 0.7} y2={cy - r * 0.7} />
           <circle cx={C * 2} cy={cy} r={r} fill="var(--fondo)" className={p.gira ? 'excitado' : ''} />
           <text x={C * 2} y={cy - 2} textAnchor="middle" className="motor-m">M</text>
-          <text x={C * 2} y={cy + 14} textAnchor="middle" className="borne">3~</text>
+          <text x={C * 2} y={cy + 14} textAnchor="middle" className="borne">{p.conexion === 'estrella' ? '3~ Y' : p.conexion === 'triangulo' ? '3~ Δ' : '3~'}</text>
+          {seis && (
+            <>
+              <line x1={C * 2 - r * 0.7} y1={cy + r * 0.7} x2={0} y2={abajo} />
+              <line x1={C * 2} y1={cy + r} x2={C * 2} y2={abajo} />
+              <line x1={C * 2 + r * 0.7} y1={cy + r * 0.7} x2={C * 4} y2={abajo} />
+            </>
+          )}
           {p.gira !== 0 && p.gira !== undefined && (
             <g className={p.gira === 1 ? 'giro' : 'giro inverso'} style={{ transformOrigin: `${C * 2}px ${cy}px` }}>
               <path d={`M${C * 2 + r + 6} ${cy} a${r + 6} ${r + 6} 0 0 1 ${-(r + 6)} ${r + 6}`} fill="none" markerEnd="url(#flecha)" />
             </g>
           )}
           <Etiqueta texto={p.etiqueta} x={-8} y={cy} />
-          <Bornes bornes={p.bornes} posiciones={[[0, 0], [2 * C, 0], [4 * C, 0]]} />
+          <Bornes bornes={p.bornes} posiciones={seis ? [[0, 0], [2 * C, 0], [4 * C, 0], [0, abajo], [2 * C, abajo], [4 * C, abajo]] : [[0, 0], [2 * C, 0], [4 * C, 0]]} />
         </>
       )
     }

@@ -9,6 +9,9 @@ export const CELDA = 20
 /** Altura (en celdas) de los símbolos de dos bornes. */
 export const ALTO = 4
 
+/** Fila (en celdas) de los bornes inferiores del motor de 6 bornes. */
+export const ALTO_MOTOR_6 = 7
+
 export interface Caja {
   x: number
   y: number
@@ -23,8 +26,10 @@ export function posicionesBornes(parte: Parte, n: number): [number, number][] {
     case 'neutro':
       return [[0, 0]]
     case 'red':
-    case 'motor':
       return Array.from({ length: n }, (_, i) => [i * 2, 0] as [number, number])
+    case 'motor':
+      // Motor de 6 bornes: U1 V1 W1 arriba y W2 U2 V2 abajo, como en la placa de bornes.
+      return Array.from({ length: n }, (_, i) => [(i % 3) * 2, i < 3 ? 0 : ALTO_MOTOR_6] as [number, number])
     case 'polos':
     case 'contacto_principal': {
       const r: [number, number][] = []
@@ -40,7 +45,7 @@ export function posicionesBornes(parte: Parte, n: number): [number, number][] {
 }
 
 /** Caja que ocupa el dibujo del elemento, en celdas relativas, para seleccionar y arrastrar. */
-export function cajaRelativa(parte: Parte): Caja {
+export function cajaRelativa(parte: Parte, nBornes = 0): Caja {
   switch (parte) {
     case 'fase':
       return { x: -1, y: -2, ancho: 2, alto: 2 }
@@ -49,7 +54,7 @@ export function cajaRelativa(parte: Parte): Caja {
     case 'red':
       return { x: -1, y: -2, ancho: 6, alto: 2 }
     case 'motor':
-      return { x: -1, y: 0, ancho: 6, alto: 5 }
+      return { x: -1, y: 0, ancho: 6, alto: nBornes === 6 ? ALTO_MOTOR_6 : 5 }
     case 'polos':
     case 'contacto_principal':
       return { x: -1.5, y: 0, ancho: 7, alto: ALTO }

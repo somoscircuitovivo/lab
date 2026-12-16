@@ -1,6 +1,6 @@
 # Formato `.esq.json` (versión 1)
 
-Un esquema de Circuito Vivo Lab se guarda como un fichero JSON con extensión `.esq.json`. El esquema formal está en [`schema/esq.schema.json`](../schema/esq.schema.json) y hay un ejemplo completo en [`ejemplos/marcha-paro.esq.json`](../ejemplos/marcha-paro.esq.json).
+Un esquema de Circuito Vivo Lab se guarda como un fichero JSON con extensión `.esq.json`. El esquema formal está en [`schema/esq.schema.json`](../schema/esq.schema.json) y hay ejemplos completos en [`ejemplos/`](../ejemplos/): marcha-paro, inversión de giro y estrella-triángulo.
 
 ## Idea principal: componente, elemento y conexión
 
@@ -17,7 +17,7 @@ Separar componente y elemento permite que, cuando se excita la bobina de KM1, **
 ```json
 {
   "formato": "circuitovivo-esq",
-  "version": 1,
+  "version": 2,
   "meta": { "titulo": "…", "autor": "…", "licencia": "CC-BY-SA-4.0" },
   "hojas": [ { "id": "mando", "nombre": "Esquema de mando", "tipo": "mando" } ],
   "componentes": [ { "id": "KM1", "tipo": "contactor", "etiqueta": "KM1" } ],
@@ -46,6 +46,7 @@ Separar componente y elemento permite que, cuando se excita la bobina de KM1, **
 | `temporizador_conexion` | `bobina`, `contacto_na`, `contacto_nc` | `A1 A2` / `17 18` / `15 16` |
 | `piloto` | `piloto` | `X1 X2` |
 | `motor_trifasico` | `motor` | `U V W` |
+| `motor_trifasico_6` | `motor` | `U1 V1 W1` arriba y `W2 U2 V2` abajo (placa de bornes, para estrella-triángulo) |
 
 Los contactos auxiliares de un contactor se numeran con `numeracion` (por ejemplo `["23","24"]` para el segundo contacto NA). Los polos y contactos principales conducen por parejas: 1-2, 3-4, 5-6.
 
@@ -61,4 +62,9 @@ El estado de la simulación (qué pulsador está apretado, si el térmico ha dis
 
 ## Cambios de versión
 
-Cualquier cambio incompatible sube `version` y añade una función de migración en `src/modelo/`.
+Cualquier cambio del formato sube `version` y añade su paso en `migrar()` (`src/modelo/esquema.ts`).
+
+### Historial de versiones
+
+- **2** (16-dic-2026): añade el tipo `motor_trifasico_6`. Los ficheros de la versión 1 se abren sin cambios y se guardan como versión 2.
+- **1** (15-dic-2026): versión inicial.

@@ -1,5 +1,10 @@
-// Tipos y validación del formato .esq.json (versión 1).
+// Tipos y validación del formato .esq.json (versión 2; se leen también los de la versión 1).
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+/** Versión del formato que se escribe. */
+export const VERSION_FORMATO = 2
+/** Versiones que se pueden abrir. */
+export const VERSIONES_LEIDAS: readonly number[] = [1, 2]
 
 export type TipoComponente =
   | 'alimentacion_monofasica'
@@ -14,6 +19,7 @@ export type TipoComponente =
   | 'temporizador_conexion'
   | 'piloto'
   | 'motor_trifasico'
+  | 'motor_trifasico_6'
 
 export type Parte =
   | 'fase'
@@ -68,7 +74,7 @@ export interface Conexion {
 
 export interface Esquema {
   formato: 'circuitovivo-esq'
-  version: 1
+  version: typeof VERSION_FORMATO
   meta: {
     titulo: string
     descripcion?: string
@@ -97,6 +103,7 @@ export const PARTES_POR_TIPO: Record<TipoComponente, Parte[]> = {
   temporizador_conexion: ['bobina', 'contacto_na', 'contacto_nc'],
   piloto: ['piloto'],
   motor_trifasico: ['motor'],
+  motor_trifasico_6: ['motor'],
 }
 
 /** Bornes por defecto de cada parte, según el tipo de componente. */
@@ -118,7 +125,7 @@ export function bornesPorDefecto(tipo: TipoComponente, parte: Parte): string[] {
     case 'piloto':
       return ['X1', 'X2']
     case 'motor':
-      return ['U', 'V', 'W']
+      return tipo === 'motor_trifasico_6' ? ['U1', 'V1', 'W1', 'W2', 'U2', 'V2'] : ['U', 'V', 'W']
     case 'contacto_na':
       if (tipo === 'contactor') return ['13', '14']
       if (tipo === 'rele_termico') return ['97', '98']
@@ -146,7 +153,7 @@ export function validarEsquema(datos: unknown): string[] {
   const e = datos as Partial<Esquema> | null
   if (!e || typeof e !== 'object') return ['El fichero no contiene un objeto JSON.']
   if (e.formato !== 'circuitovivo-esq') errores.push('No es un esquema de Circuito Vivo Lab (falta "formato": "circuitovivo-esq").')
-  if (e.version !== 1) errores.push(`Versión de formato no soportada: ${String(e.version)}.`)
+  if (!VERSIONES_LEIDAS.includes(e.version as number)) errores.push(`Versión de formato no soportada: ${String(e.version)}. Actualiza Circuito Vivo Lab.`)
   if (!e.meta?.titulo) errores.push('Falta el título del esquema.')
   for (const lista of ['hojas', 'componentes', 'elementos', 'conexiones'] as const) {
     if (!Array.isArray(e[lista])) errores.push(`Falta la lista "${lista}".`)
@@ -215,5 +222,10 @@ export function leerEsquema(texto: string): Esquema {
   }
   const errores = validarEsquema(datos)
   if (errores.length) throw new Error(errores.join('\n'))
-  return datos as Esquema
+  return migrar(datos as Esquema)
+}
+
+/** Pasa un esquema de una versión anterior a la actual. La versión 2 solo añade tipos, así que la 1 se lee tal cual. */
+export function migrar(esq: Esquema): Esquema {
+  return esq.version === VERSION_FORMATO ? esq : { ...esq, version: VERSION_FORMATO }
 }

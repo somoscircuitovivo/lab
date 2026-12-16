@@ -1,6 +1,6 @@
 {
   "formato": "circuitovivo-esq",
-  "version": 1,
+  "version": 2,
   "meta": {
     "titulo": "Inversión de giro de un motor trifásico",
     "descripcion": "Dos contactores: KM1 gira a derechas y KM2 a izquierdas porque intercambia L1 y L3. Cada uno lleva en serie un contacto NC del otro (enclavamiento eléctrico) para que nunca se activen a la vez. Para cambiar de sentido hay que parar antes con S0.",

@@ -140,7 +140,7 @@ export function Lienzo(p: Props) {
         if (!comp) return null
         const bornes = bornesDeElemento(p.esquema, el)
         const conduce = paresConductores(p.esquema, el, comp.tipo, p.entradas, p.resultado.accionados).length > 0
-        const caja = cajaRelativa(el.parte)
+        const caja = cajaRelativa(el.parte, bornes.length)
         const sel = p.seleccion?.tipo === 'elemento' && p.seleccion.id === el.id
         const accionable = ['pulsador_na', 'pulsador_nc', 'interruptor', 'magnetotermico', 'rele_termico'].includes(comp.tipo) && el.parte !== 'contacto_principal'
         const motor = p.resultado.motores.get(comp.id)
@@ -178,6 +178,7 @@ export function Lienzo(p: Props) {
                 cerrado={conduce}
                 excitado={p.resultado.cargasExcitadas.has(el.id)}
                 gira={motor?.gira ? motor.sentido : 0}
+                conexion={motor?.conexion}
                 color={COLORES_PILOTO[String(comp.parametros?.color ?? 'verde')]}
               />
             </g>

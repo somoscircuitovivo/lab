@@ -1,12 +1,12 @@
 // Operaciones puras de edición sobre un Esquema (devuelven un esquema nuevo).
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type { Componente, Elemento, Esquema, Parte, TipoComponente } from '../modelo/esquema'
+import { VERSION_FORMATO, type Componente, type Elemento, type Esquema, type Parte, type TipoComponente } from '../modelo/esquema'
 
 export function esquemaVacio(titulo = 'Esquema nuevo'): Esquema {
   return {
     formato: 'circuitovivo-esq',
-    version: 1,
+    version: VERSION_FORMATO,
     meta: { titulo, licencia: 'CC-BY-SA-4.0', creado: new Date().toISOString() },
     hojas: [
       { id: 'mando', nombre: 'Esquema de mando', tipo: 'mando' },
@@ -32,6 +32,7 @@ const PREFIJO: Record<TipoComponente, string> = {
   temporizador_conexion: 'KT',
   piloto: 'H',
   motor_trifasico: 'M',
+  motor_trifasico_6: 'M',
 }
 
 function idLibre(usados: Iterable<string>, base: string, desde = 1): string {
@@ -75,6 +76,7 @@ export const PLANTILLAS: Plantilla[] = [
   { nombre: 'Fusibles (3)', tipo: 'fusible', parte: 'fusible', hoja: 'potencia' },
   { nombre: 'Relé térmico', tipo: 'rele_termico', parte: 'polos', hoja: 'potencia' },
   { nombre: 'Motor trifásico', tipo: 'motor_trifasico', parte: 'motor', hoja: 'potencia' },
+  { nombre: 'Motor de 6 bornes (Y-Δ)', tipo: 'motor_trifasico_6', parte: 'motor', hoja: 'potencia' },
 ]
 
 /** Partes adicionales que puede tener un componente que ya existe. */

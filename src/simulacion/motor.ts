@@ -41,8 +41,10 @@ export interface EstadoMotor {
   gira: boolean
   /** 1 = sentido horario (L1-U, L2-V, L3-W o rotación par), -1 = antihorario. */
   sentido: 0 | 1 | -1
-  /** Bornes del motor sin fase. */
+  /** Bornes del motor sin fase (en el de 6 bornes, solo U1, V1 y W1). */
   sinFase: string[]
+  /** Motor de 6 bornes: estrella si U2, V2 y W2 están unidos sin fase; triángulo si cada devanado tiene dos fases distintas. */
+  conexion?: 'estrella' | 'triangulo'
 }
 
 export interface Resultado {
@@ -221,14 +223,27 @@ export function simular(esq: Esquema, ent: Entradas, memoria: Memoria, t: number
   for (const el of esq.elementos) {
     if (el.parte !== 'motor') continue
     const bornes = bornesDeElemento(esq, el)
-    const fasesEn = bornes.map((b) => {
-      const s = analisis.fuentes.get(analisis.redes.buscar(nodo(el.id, b)))
+    const redDe = (b: string) => analisis.redes.buscar(nodo(el.id, b))
+    const faseDe = (b: string) => {
+      const s = analisis.fuentes.get(redDe(b))
       const f = s ? FASES.filter((x) => s.has(x)) : []
       return f.length === 1 ? f[0] : null
-    })
-    const sinFase = bornes.filter((_, i) => !fasesEn[i])
-    const distintas = new Set(fasesEn.filter(Boolean))
-    const gira = sinFase.length === 0 && distintas.size === 3
+    }
+    const principio = bornes.slice(0, 3) // U V W o U1 V1 W1
+    const fasesEn = principio.map(faseDe)
+    const sinFase = principio.filter((_, i) => !fasesEn[i])
+    let gira = sinFase.length === 0 && new Set(fasesEn).size === 3
+    let conexion: EstadoMotor['conexion']
+    if (bornes.length === 6 && gira) {
+      // Placa: U1 V1 W1 / W2 U2 V2. Devanados U1-U2, V1-V2, W1-W2.
+      const [, , , w2, u2, v2] = bornes
+      const finales = [u2, v2, w2]
+      const fasesFinales = finales.map(faseDe)
+      const redesFinales = new Set(finales.map(redDe))
+      if (redesFinales.size === 1 && !analisis.fuentes.get(redDe(u2))?.size) conexion = 'estrella'
+      else if (fasesFinales.every((f, i) => f && f !== fasesEn[i]) && new Set(fasesFinales).size === 3) conexion = 'triangulo'
+      else gira = false
+    }
     let sentido: 0 | 1 | -1 = 0
     if (gira) {
       const idx = fasesEn.map((f) => FASES.indexOf(f!))
@@ -236,7 +251,7 @@ export function simular(esq: Esquema, ent: Entradas, memoria: Memoria, t: number
       sentido = (idx[1] - idx[0] + 3) % 3 === 1 ? 1 : -1
     }
     const previo = motores.get(el.componente)
-    if (!previo || gira) motores.set(el.componente, { gira, sentido, sinFase })
+    if (!previo || gira) motores.set(el.componente, { gira, sentido, sinFase, ...(conexion ? { conexion } : {}) })
   }
 
   // Tensión en cables
