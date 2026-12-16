@@ -30,6 +30,7 @@ import { zoomEncajado } from './editor/tamano'
 import { ErrorFichero, esAlimentacion, esMagnetotermico, leerEsquema, type Esquema, type Parte } from './modelo/esquema'
 import { ENTRADAS_INICIALES, MEMORIA_INICIAL, rearmar, simular, type Entradas } from './simulacion/motor'
 import { aparatosDelCorto, explicarCortocircuito, textoDisparo, explicarSimulacion, revisarEsquema } from './simulacion/diagnostico'
+import { puentesNeutroTierra, textoPuenteNeutroTierra } from './simulacion/avisos'
 
 const EJEMPLOS: Record<string, string> = { 'Marcha-paro': marchaParo, 'Inversión de giro': inversionGiro, 'Estrella-triángulo': estrellaTriangulo }
 const CLAVE_GUARDADO = 'circuitovivo-lab:esquema'
@@ -588,6 +589,11 @@ export default function App() {
         )}
 
         <main className="zona-lienzo">
+          {puentesNeutroTierra(esquema, entradas, resultado.accionados).map((h) => (
+            <p key={`npe-${h}`} className="aviso-info" role="status">
+              ℹ {textoPuenteNeutroTierra(esquema.hojas.find((x) => x.id === h)?.nombre ?? h)}
+            </p>
+          ))}
           {resultado.cortocircuitos.map((c, i) => {
             const aparatos = aparatosDelCorto(esquema, c.elementos)
             return (

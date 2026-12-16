@@ -184,3 +184,7 @@ footer { font-size: var(--cv-fs-xs); padding: var(--cv-esp-2) var(--cv-esp-4); c
 .arbol details[open] > summary::before { transform: rotate(45deg); }
 .arbol summary:hover { color: var(--cv-texto); background: var(--cv-superficie-alta); }
 .arbol .paleta { padding: 2px 0 8px 14px; }
+.aviso-info {
+  background: var(--cv-info-fondo); color: var(--cv-texto); border-left: 4px solid var(--cv-info); border-radius: var(--cv-radio-sm);
+  padding: var(--cv-esp-3) var(--cv-esp-4); margin: var(--cv-esp-2) 0; font-size: var(--cv-fs-sm);
+}
