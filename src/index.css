@@ -142,7 +142,21 @@ footer { font-size: var(--cv-fs-xs); padding: var(--cv-esp-2) var(--cv-esp-4); c
 .tramo-asa.mueve-x { cursor: ew-resize; }
 .tramo-asa.mueve-y { cursor: ns-resize; }
 .cable-zona { stroke: transparent; stroke-width: 10; fill: none; cursor: pointer; }
-@media (max-width: 700px) { .cuerpo { flex-direction: column; } aside { width: auto !important; border-right: none; border-bottom: 1px solid var(--borde); } .separador { display: none; } }
+/* Móvil: todo en columna, sin cortes por la derecha y con el catálogo acotado para que los esquemas se vean pronto. */
+@media (max-width: 700px) {
+  .cuerpo { flex-direction: column; }
+  aside { width: auto !important; max-height: 38vh; border-right: none; border-bottom: 1px solid var(--borde); }
+  aside.plegado { max-height: none; justify-content: flex-start; padding: var(--cv-esp-2) var(--cv-esp-4); }
+  .separador { display: none; }
+  header { gap: var(--cv-esp-2); }
+  header .acciones { flex-wrap: wrap; }
+  header .acciones select { flex: 1 1 9rem; min-width: 0; }
+  .hojas { flex-wrap: wrap; padding: var(--cv-esp-2) var(--cv-esp-3); }
+  .hojas button { white-space: nowrap; }
+  .hojas .vista { margin-left: 0; flex-wrap: wrap; }
+  .paneles.dividido { flex-direction: column; }
+  .paneles .panel { min-height: 60vh; }
+}
 .avisos { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--cv-esp-2); }
 .avisos .cv-aviso { font-size: var(--cv-fs-sm); line-height: 1.45; padding: var(--cv-esp-2) var(--cv-esp-3); color: var(--cv-texto-suave); }
 .avisos .cv-aviso strong { color: var(--cv-aviso); }
