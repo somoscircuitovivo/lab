@@ -53,8 +53,13 @@ export function numeracionAuxiliar(esq: Esquema, componente: string, parte: 'con
   return parte === 'contacto_na' ? ['93', '94'] : ['91', '92']
 }
 
+/** Grupos del catálogo de piezas, en el orden en que se muestran. */
+export const CATEGORIAS = ['Alimentación', 'Protecciones', 'Mando', 'Contactores y temporizadores', 'Señalización', 'Motores'] as const
+export type Categoria = (typeof CATEGORIAS)[number]
+
 export interface Plantilla {
   nombre: string
+  categoria: Categoria
   tipo: TipoComponente
   parte: Parte
   hoja: 'mando' | 'potencia'
@@ -62,21 +67,21 @@ export interface Plantilla {
 
 /** Piezas nuevas que se pueden colocar (crean un componente nuevo). */
 export const PLANTILLAS: Plantilla[] = [
-  { nombre: 'Fase (L)', tipo: 'alimentacion_monofasica', parte: 'fase', hoja: 'mando' },
-  { nombre: 'Neutro (N)', tipo: 'alimentacion_monofasica', parte: 'neutro', hoja: 'mando' },
-  { nombre: 'Fusible', tipo: 'fusible', parte: 'fusible', hoja: 'mando' },
-  { nombre: 'Pulsador NA', tipo: 'pulsador_na', parte: 'contacto_na', hoja: 'mando' },
-  { nombre: 'Pulsador NC', tipo: 'pulsador_nc', parte: 'contacto_nc', hoja: 'mando' },
-  { nombre: 'Interruptor', tipo: 'interruptor', parte: 'contacto_na', hoja: 'mando' },
-  { nombre: 'Contactor (bobina)', tipo: 'contactor', parte: 'bobina', hoja: 'mando' },
-  { nombre: 'Temporizador (bobina)', tipo: 'temporizador_conexion', parte: 'bobina', hoja: 'mando' },
-  { nombre: 'Piloto', tipo: 'piloto', parte: 'piloto', hoja: 'mando' },
-  { nombre: 'Red trifásica', tipo: 'red_trifasica', parte: 'red', hoja: 'potencia' },
-  { nombre: 'Magnetotérmico', tipo: 'magnetotermico', parte: 'polos', hoja: 'potencia' },
-  { nombre: 'Fusibles (3)', tipo: 'fusible', parte: 'fusible', hoja: 'potencia' },
-  { nombre: 'Relé térmico', tipo: 'rele_termico', parte: 'polos', hoja: 'potencia' },
-  { nombre: 'Motor trifásico', tipo: 'motor_trifasico', parte: 'motor', hoja: 'potencia' },
-  { nombre: 'Motor de 6 bornes (Y-Δ)', tipo: 'motor_trifasico_6', parte: 'motor', hoja: 'potencia' },
+  { nombre: 'Fase (L)', categoria: 'Alimentación', tipo: 'alimentacion_monofasica', parte: 'fase', hoja: 'mando' },
+  { nombre: 'Neutro (N)', categoria: 'Alimentación', tipo: 'alimentacion_monofasica', parte: 'neutro', hoja: 'mando' },
+  { nombre: 'Fusible', categoria: 'Protecciones', tipo: 'fusible', parte: 'fusible', hoja: 'mando' },
+  { nombre: 'Pulsador NA', categoria: 'Mando', tipo: 'pulsador_na', parte: 'contacto_na', hoja: 'mando' },
+  { nombre: 'Pulsador NC', categoria: 'Mando', tipo: 'pulsador_nc', parte: 'contacto_nc', hoja: 'mando' },
+  { nombre: 'Interruptor', categoria: 'Mando', tipo: 'interruptor', parte: 'contacto_na', hoja: 'mando' },
+  { nombre: 'Contactor (bobina)', categoria: 'Contactores y temporizadores', tipo: 'contactor', parte: 'bobina', hoja: 'mando' },
+  { nombre: 'Temporizador (bobina)', categoria: 'Contactores y temporizadores', tipo: 'temporizador_conexion', parte: 'bobina', hoja: 'mando' },
+  { nombre: 'Piloto', categoria: 'Señalización', tipo: 'piloto', parte: 'piloto', hoja: 'mando' },
+  { nombre: 'Red trifásica', categoria: 'Alimentación', tipo: 'red_trifasica', parte: 'red', hoja: 'potencia' },
+  { nombre: 'Magnetotérmico', categoria: 'Protecciones', tipo: 'magnetotermico', parte: 'polos', hoja: 'potencia' },
+  { nombre: 'Fusibles (3)', categoria: 'Protecciones', tipo: 'fusible', parte: 'fusible', hoja: 'potencia' },
+  { nombre: 'Relé térmico', categoria: 'Protecciones', tipo: 'rele_termico', parte: 'polos', hoja: 'potencia' },
+  { nombre: 'Motor trifásico', categoria: 'Motores', tipo: 'motor_trifasico', parte: 'motor', hoja: 'potencia' },
+  { nombre: 'Motor de 6 bornes (Y-Δ)', categoria: 'Motores', tipo: 'motor_trifasico_6', parte: 'motor', hoja: 'potencia' },
 ]
 
 /** Partes adicionales que puede tener un componente que ya existe. */
@@ -198,4 +203,21 @@ export function renombrarComponente(esq: Esquema, id: string, etiqueta: string):
 
 export function cambiarParametro(esq: Esquema, id: string, clave: string, valor: unknown): Esquema {
   return { ...esq, componentes: esq.componentes.map((c) => (c.id === id ? { ...c, parametros: { ...c.parametros, [clave]: valor } } : c)) }
+}
+
+/** Nombre del tipo de aparato, para el catálogo. */
+export const NOMBRE_TIPO: Record<TipoComponente, string> = {
+  alimentacion_monofasica: 'alimentación 230 V',
+  red_trifasica: 'red trifásica',
+  fusible: 'fusible',
+  magnetotermico: 'magnetotérmico',
+  pulsador_na: 'pulsador NA',
+  pulsador_nc: 'pulsador NC',
+  interruptor: 'interruptor',
+  contactor: 'contactor',
+  rele_termico: 'relé térmico',
+  temporizador_conexion: 'temporizador',
+  piloto: 'piloto',
+  motor_trifasico: 'motor trifásico',
+  motor_trifasico_6: 'motor de 6 bornes',
 }

@@ -43,8 +43,19 @@ header .acciones, header .modo { display: flex; gap: var(--cv-esp-2); }
 aside { width: 17rem; padding: var(--cv-esp-4); background: var(--cv-superficie); border-right: 1px solid var(--cv-borde); overflow-y: auto; }
 aside h3 { font: 700 var(--cv-fs-xs) var(--cv-font-texto); text-transform: uppercase; letter-spacing: 0.08em; color: var(--cv-texto-tenue); margin: var(--cv-esp-4) 0 var(--cv-esp-2); }
 aside h3:first-child { margin-top: 0; }
-.paleta { display: flex; flex-wrap: wrap; gap: 6px; }
-.paleta button { font-size: var(--cv-fs-xs); padding: 6px 10px; }
+.paleta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.paleta button {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
+  font-size: var(--cv-fs-xs); line-height: 1.2; padding: 6px; border-radius: var(--cv-radio-md);
+}
+.paleta button.activo .icono-pieza { box-shadow: 0 0 0 2px var(--cv-primario); }
+/* Miniatura del símbolo: negro sobre blanco, como en el lienzo. */
+.icono-pieza {
+  width: 44px; height: 44px; flex: none; border-radius: var(--cv-radio-sm);
+  background: var(--lienzo-fondo); --fondo: var(--lienzo-fondo); --tinta: var(--lienzo-tinta); color: var(--lienzo-tinta);
+}
+.icono-pieza .trazo { stroke-width: 3; }
+.icono-pieza .etiqueta, .icono-pieza .borne { display: none; }
 .ayuda { font-size: var(--cv-fs-sm); color: var(--cv-texto-tenue); }
 .propiedades label { display: flex; flex-direction: column; gap: 4px; font-size: var(--cv-fs-sm); font-weight: 600; color: var(--cv-texto-suave); margin-bottom: var(--cv-esp-3); }
 .propiedades input, .propiedades select {
@@ -93,3 +104,18 @@ footer { font-size: var(--cv-fs-xs); padding: var(--cv-esp-2) var(--cv-esp-4); c
 .avisos { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--cv-esp-2); }
 .avisos .cv-aviso { font-size: var(--cv-fs-sm); line-height: 1.45; padding: var(--cv-esp-2) var(--cv-esp-3); color: var(--cv-texto-suave); }
 .avisos .cv-aviso strong { color: var(--cv-aviso); }
+/* Catálogo en árbol */
+.arbol { display: grid; gap: 2px; }
+.arbol details { border-radius: var(--cv-radio-sm); }
+.arbol summary {
+  cursor: pointer; list-style: none; display: flex; align-items: center; gap: 6px;
+  padding: 6px 4px; font-size: var(--cv-fs-sm); font-weight: 600; color: var(--cv-texto-suave); border-radius: var(--cv-radio-sm);
+}
+.arbol summary::-webkit-details-marker { display: none; }
+.arbol summary::before {
+  content: ''; width: 6px; height: 6px; flex: none; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg); transition: transform var(--cv-t-rapido) var(--cv-curva);
+}
+.arbol details[open] > summary::before { transform: rotate(45deg); }
+.arbol summary:hover { color: var(--cv-texto); background: var(--cv-superficie-alta); }
+.arbol .paleta { padding: 2px 0 8px 14px; }
