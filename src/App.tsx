@@ -4,6 +4,8 @@ import estrellaTriangulo from '../ejemplos/estrella-triangulo.esq.json?raw'
 import inversionGiro from '../ejemplos/inversion-giro.esq.json?raw'
 import marchaParo from '../ejemplos/marcha-paro.esq.json?raw'
 import {
+  CATEGORIAS,
+  NOMBRE_TIPO,
   PLANTILLAS,
   anadirParte,
   borrarConexion,
@@ -17,6 +19,7 @@ import {
   renombrarComponente,
   type Plantilla,
 } from './editor/acciones'
+import { IconoPieza } from './simbolos/IconoPieza'
 import { Lienzo, type Modo, type Seleccion } from './editor/Lienzo'
 import { leerEsquema, type Esquema, type Parte } from './modelo/esquema'
 import { ENTRADAS_INICIALES, MEMORIA_INICIAL, simular, type Entradas } from './simulacion/motor'
@@ -188,27 +191,65 @@ export default function App() {
           {modo === 'editar' ? (
             <>
               <h3>Piezas nuevas</h3>
-              <div className="paleta">
-                {PLANTILLAS.filter((p) => p.hoja === tipoHoja).map((p) => (
-                  <button key={p.nombre} className={pendiente?.tipo === 'plantilla' && pendiente.plantilla === p ? 'activo' : ''} onClick={() => setPendiente({ tipo: 'plantilla', plantilla: { ...p, hoja: hoja as 'mando' } })}>
-                    {p.nombre}
-                  </button>
-                ))}
+              <div className="arbol">
+                {CATEGORIAS.map((cat) => {
+                  const piezas = PLANTILLAS.filter((p) => p.hoja === tipoHoja && p.categoria === cat)
+                  if (!piezas.length) return null
+                  return (
+                    <details key={cat} open>
+                      <summary>{cat}</summary>
+                      <div className="paleta">
+                        {piezas.map((p) => (
+                          <button
+                            key={p.nombre}
+                            title={p.nombre}
+                            className={pendiente?.tipo === 'plantilla' && pendiente.plantilla.nombre === p.nombre ? 'activo' : ''}
+                            onClick={() => setPendiente({ tipo: 'plantilla', plantilla: { ...p, hoja: hoja as 'mando' } })}
+                          >
+                            <IconoPieza tipo={p.tipo} parte={p.parte} />
+                            <span>{p.nombre}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </details>
+                  )
+                })}
               </div>
-              <h3>Partes de aparatos existentes</h3>
-              <div className="paleta">
-                {esquema.componentes.flatMap((c) =>
-                  partesAdicionales(c).map((pa) => (
-                    <button
-                      key={c.id + pa.parte}
-                      className={pendiente?.tipo === 'parte' && pendiente.componente === c.id && pendiente.parte === pa.parte ? 'activo' : ''}
-                      onClick={() => setPendiente({ tipo: 'parte', componente: c.id, parte: pa.parte, nombre: pa.nombre })}
-                    >
-                      {c.etiqueta ?? c.id}: {pa.nombre}
-                    </button>
-                  )),
-                )}
-              </div>
+              {esquema.componentes.some((c) => partesAdicionales(c).length) && (
+                <>
+                  <h3>Partes de aparatos existentes</h3>
+                  <div className="arbol">
+                    {esquema.componentes
+                      .filter((c) => partesAdicionales(c).length)
+                      .map((c) => (
+                        <details key={c.id}>
+                          <summary>
+                            {c.tipo === 'alimentacion_monofasica' ? (
+                              `Alimentación ${c.etiqueta ?? ''}`
+                            ) : (
+                              <>
+                                <span className="ref">-{c.etiqueta ?? c.id}</span> {NOMBRE_TIPO[c.tipo]}
+                              </>
+                            )}
+                          </summary>
+                          <div className="paleta">
+                            {partesAdicionales(c).map((pa) => (
+                              <button
+                                key={pa.parte}
+                                title={`${c.etiqueta ?? c.id}: ${pa.nombre}`}
+                                className={pendiente?.tipo === 'parte' && pendiente.componente === c.id && pendiente.parte === pa.parte ? 'activo' : ''}
+                                onClick={() => setPendiente({ tipo: 'parte', componente: c.id, parte: pa.parte, nombre: pa.nombre })}
+                              >
+                                <IconoPieza tipo={c.tipo} parte={pa.parte} />
+                                <span>{pa.nombre}</span>
+                              </button>
+                            ))}
+                          </div>
+                        </details>
+                      ))}
+                  </div>
+                </>
+              )}
               {pendiente && <p className="ayuda">Haz clic en la rejilla para colocar la pieza. Esc para cancelar.</p>}
               {!pendiente && <p className="ayuda">Arrastra para mover. Clic en un borne y luego en otro para cablear. Supr para borrar lo seleccionado.</p>}
 
