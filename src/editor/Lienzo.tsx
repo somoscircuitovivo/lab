@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { bornesDeElemento, esMagnetotermico, type Esquema } from '../modelo/esquema'
+import { tamanoHoja } from './tamano'
 import { CELDA, cajaRelativa, posicionBorne, posicionesBornes, posicionUnifilar } from '../simbolos/geometria'
 import { Simbolo } from '../simbolos/Simbolo'
 import { moverElemento } from './acciones'
@@ -142,8 +143,7 @@ export function Lienzo(p: Props) {
     return [(ev.clientX - r.left) / (CELDA * z), (ev.clientY - r.top) / (CELDA * z)]
   }
 
-  const maxX = Math.max(40, ...elementos.map((e) => e.x + 10))
-  const maxY = Math.max(32, ...elementos.map((e) => e.y + 10))
+  const [maxX, maxY] = tamanoHoja(p.esquema, p.hoja)
 
   return (
     <svg
